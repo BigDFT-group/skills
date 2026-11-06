@@ -65,8 +65,16 @@ implementations that form part of a planned interface expansion.
   tracing the generic's callers and its count/stride units.
 - State whether a size counts bytes, characters, or elements. Audit both
   scalar and array `f_sizeof` families before assuming their result kind.
-  The proposed uniform `f_size_t` byte-result contract is not yet implemented
-  everywhere. Widen and check arithmetic before products or ABI conversions.
+  The reviewed size API returns `integer(f_size_t)` for both `f_sizeof`
+  (bytes) and `f_size` (elements), across the supported scalar/array overloads.
+  A scalar string is one element but occupies LEN character bytes. Array
+  sections count payload, excluding stride gaps. Empty arrays have zero size.
+  Widen extents before products; the pure inquiries use checked multiplication
+  and ERROR STOP on an unrepresentable result. They do not return a wrapped
+  size or a catchable Futile error. The limit for B-byte elements is
+  `huge(0_f_size_t)/B`; Fortran's size-kind integer is signed even when C
+  size_t is unsigned. Recompile downstream module users after changing result
+  kinds, and test overflow with synthetic extents instead of huge allocations.
 - Preserve operational `f_loc` address-difference checks where intended;
   `storage_size` can independently validate them in tests. Kind numbers are
   not portable byte sizes.
