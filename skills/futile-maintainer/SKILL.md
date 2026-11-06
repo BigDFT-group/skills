@@ -55,6 +55,47 @@ Semantic kinds describe host-code intent and should not be used to define requir
 
 ## Suite-First Synchronization
 
+## Reviewing low-level API repairs
+
+Keep upstream repair commits and follow-up corrections distinct, with commit
+references and rationale for intentional reversions. Compiler warning removal
+does not establish API correctness or justify deleting unwired kind/rank
+implementations that form part of a planned interface expansion.
+
+- Distinguish raw storage transfer from numerical conversion. In particular,
+  do not replace complex/real storage copies with real-part extraction without
+  tracing the generic's callers and its count/stride units.
+- State whether a size counts bytes, characters, or elements. Audit both
+  scalar and array `f_sizeof` families before assuming their result kind.
+  The proposed uniform `f_size_t` byte-result contract is not yet implemented
+  everywhere. Widen and check arithmetic before products or ABI conversions.
+- Preserve operational `f_loc` address-difference checks where intended;
+  `storage_size` can independently validate them in tests. Kind numbers are
+  not portable byte sizes.
+- Keep C bindings at the exact C arity, value/reference convention, and kinds.
+  Distinguish `f_address`, allocation sizes, legacy MPI integers, and
+  `MPI_COUNT_KIND`; a wide integer alone does not enable MPI large-count calls.
+- `logical(f_byte)` is C-compatible logical storage. Verify both MPI datatype
+  size and permitted reduction operations, including in-place/out-of-place
+  paths. Unspecified intent is not equivalent to `intent(inout)`; a constant
+  input may be valid when a separate receive buffer is supplied.
+- Document allocation ownership on every MPI rank. For `fmpi_gather_ptr`,
+  review-branch behavior returns the payload only on root and an owned scratch
+  allocation elsewhere; every rank frees once. Check the target branch's
+  contract before relying on this reviewed change.
+- Fortran does not promise short-circuit `.and.`/`.or.`. Guard substring,
+  array, pointer, and optional-argument access with separate control flow.
+- For `read_fraction_string`, reviewed behavior gives denominator errors
+  precedence, then numerator errors, rejects a zero denominator, and retains
+  `huge(1.0_f_double)` on failure. Callers must inspect the status.
+- Do not silently replace `f_simplify`'s deliberate nonzero density floor with
+  zero-preserving conversion. A configurable clipping policy needs an explicit
+  API decision and tests at both boundaries.
+
+Run focused runtime regressions for repaired paths; an unrelated passing suite
+pipeline or a disabled test is not coverage. Keep proposed contracts distinct
+from behavior already implemented on the target branch.
+
 When changing Futile from a BigDFT-suite checkout, follow the
 `bigdft-suite-integration-maintainer` workflow: commit and push the bundled
 suite view first, then let its `check_library` job validate and publish Futile

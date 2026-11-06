@@ -114,6 +114,19 @@ The test program should fail nonzero on incorrect behavior. Keep examples small 
 
 ## Sphinx Page Policy
 
+For examples involving MPI, ownership, or recoverable errors, test the full
+contract before presenting a snippet as validated API documentation:
+
+- run MPI examples with multiple ranks, a nonzero root, and unequal payloads;
+- show who owns and frees returned allocations on root and non-root ranks;
+- assert status and documented fallback values on recoverable error paths;
+- verify the example is enabled in the actual CI runner, not merely compiled
+  or listed in a disabled regression block;
+- retain separate correction commits and rationale when an earlier example
+  or proposed implementation had the wrong contract;
+- describe unresolved API extensions as proposals in developer review notes,
+  not as public behavior in rendered reference documentation.
+
 Keep page structure in `.rst` files. Use `f:automodule` for source-derived API. Tested examples should usually be included from Fortran source comments with `fortranliteral`, not duplicated in the page.
 
 ```rst
