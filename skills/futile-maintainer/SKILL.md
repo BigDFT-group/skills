@@ -53,8 +53,6 @@ For subroutines/modules that are called from code already initialized, just `use
 
 Semantic kinds describe host-code intent and should not be used to define required module procedures without an availability or ABI check. The current semantic kinds are `f_quadruple`, `f_address`, and `f_size_t`: `f_quadruple` requests quadruple real precision when the processor supports it, `f_address` maps to `c_intptr_t`, and `f_size_t` maps to `c_size_t`.
 
-## Suite-First Synchronization
-
 ## Reviewing low-level API repairs
 
 Keep upstream repair commits and follow-up corrections distinct, with commit
@@ -95,6 +93,8 @@ implementations that form part of a planned interface expansion.
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
 from behavior already implemented on the target branch.
+
+## Suite-First Synchronization
 
 When changing Futile from a BigDFT-suite checkout, follow the
 `bigdft-suite-integration-maintainer` workflow: commit and push the bundled
