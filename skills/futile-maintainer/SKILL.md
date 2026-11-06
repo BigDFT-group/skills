@@ -102,6 +102,16 @@ implementations that form part of a planned interface expansion.
   alias to the upper. Normalization is silent, pure and elemental. Input NaNs
   propagate and infinities saturate. Preserve signed-zero behavior and run
   the active `f_precisions_examples` boundary regression when changing this API.
+- Aligned allocation currently covers double-precision pointers of ranks 1--6.
+  `info='{alignment: 64}'` requests bytes; zero means ordinary allocation.
+  Validate pointer/double alignment requirements in C, check size/padding and
+  integer rounding in `f_size_t`, and check allocator status before association
+  or tracking. Invalid alignment/overflow raises `ERR_INVALID_MALLOC`, while
+  allocation failure raises `ERR_ALLOCATE`. Empty arrays use Fortran storage.
+  Preserve origin tracking for C-owned allocations. Run `alignment_check`
+  (`f_loc` address checks), `aligned_allocator_check` (backend failure tests),
+  and the rendered alignment documentation checker. NaN-padding runs also
+  require Futile's malloc shim through `LD_PRELOAD`.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
