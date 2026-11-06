@@ -95,8 +95,13 @@ implementations that form part of a planned interface expansion.
   precedence, then numerator errors, rejects a zero denominator, and retains
   `huge(1.0_f_double)` on failure. Callers must inspect the status.
 - Do not silently replace `f_simplify`'s deliberate nonzero density floor with
-  zero-preserving conversion. A configurable clipping policy needs an explicit
-  API decision and tests at both boundaries.
+  zero-preserving conversion. Its optional double-precision `tiny` and `huge`
+  limits are symmetric magnitudes: `tiny=0` explicitly disables the floor.
+  Positive nonzero limits clamp to normal simple-precision endpoints;
+  negative/NaN limits use defaults, as does `huge=0`. Reversed lower bounds
+  alias to the upper. Normalization is silent, pure and elemental. Input NaNs
+  propagate and infinities saturate. Preserve signed-zero behavior and run
+  the active `f_precisions_examples` boundary regression when changing this API.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
