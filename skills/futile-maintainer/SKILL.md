@@ -112,6 +112,12 @@ implementations that form part of a planned interface expansion.
   (`f_loc` address checks), `aligned_allocator_check` (backend failure tests),
   and the rendered alignment documentation checker. NaN-padding runs also
   require Futile's malloc shim through `LD_PRELOAD`.
+- Regression harnesses that include private production source use `.F90`
+  and preprocessor `#include`, so gcov records the actual include-search path.
+  Ordinary Fortran INCLUDE can record a bare filename that gcovr cannot find
+  from the test directory; `-fprofile-abs-path` alone does not repair it.
+  Keep executable-documentation literal paths synchronized with filename case.
+  Validate coverage collection without ignoring missing-source errors.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
