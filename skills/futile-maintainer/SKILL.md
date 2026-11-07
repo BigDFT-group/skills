@@ -130,6 +130,17 @@ implementations that form part of a planned interface expansion.
   raw scalar-buffer capacities remain the caller's responsibility. Preserve
   the matching-count broadcast diagnostic used by CheSS; run `maxdiff_check`
   and the multi-rank `maxdiff_bcast_check` when changing this contract.
+- Use the active `mpi_contracts_check` driver for focused wrapper contracts.
+  Its `reductions` and `counts` groups share kind-aware assertions that abort
+  the communicator on failure. Keep the historical disabled `mpi_check`
+  separate. Validate one/two/three ranks, dtype widths, element counts,
+  canaries, unchanged separate sends and request completion. Byte reductions
+  use matching logical(f_byte) receives and MPI_BYTE bitwise operations.
+  Preserve unspecified intent on multi-value inputs: constants are valid with
+  irecvbuf. Extend counts with the production checked-conversion API and
+  synthetic bounds when available; do not claim fake-MPI/large-count coverage
+  prematurely. The zero-count request initialization issue remains a separate
+  count-contract review item. See tests/wrappers/mpi-contracts.md.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
