@@ -118,6 +118,18 @@ implementations that form part of a planned interface expansion.
   from the test directory; `-fprofile-abs-path` alone does not repair it.
   Keep executable-documentation literal paths synchronized with filename case.
   Validate coverage collection without ignoring missing-source errors.
+- Make results observable in subprocess tests of pure size inquiries. The
+  older SDK GCC 9 at `-O2` can eliminate a pure call whose result is unused,
+  so an expected ERROR STOP test must consume any unexpectedly returned value.
+- `f_maxdiff` initializes numeric error results with the Futile undefined
+  sentinel (`f_undefine`); never restore a zero error result. Catch and inspect
+  `ERR_INVALID_COPY`, then use `f_is_undefined` for numeric values. Logical
+  has no undefined sentinel and returns a documented `.false.` error fallback;
+  the error status remains authoritative. Negative/excessive known counts are
+  rejected, empty comparisons return zero without reading element one, and
+  raw scalar-buffer capacities remain the caller's responsibility. Preserve
+  the matching-count broadcast diagnostic used by CheSS; run `maxdiff_check`
+  and the multi-rank `maxdiff_bcast_check` when changing this contract.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
