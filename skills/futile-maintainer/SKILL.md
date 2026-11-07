@@ -533,7 +533,35 @@ dict => yaml_load("key1: value1, key2: 42")
 
 ## Memory Allocation
 
-Futile replaces raw Fortran `allocate`/`deallocate` with tracked, profiled allocation.
+Futile uses tracked, profiled allocation for ordinary dynamically sized work
+buffers, including regression fixtures and executable documentation examples.
+Prefer `f_malloc`/`f_malloc0` for allocatables and `f_malloc_ptr`/`f_malloc0_ptr`
+when pointer ownership is actually needed. Pair them with `f_free` or
+`f_free_ptr` before finalization or scope exit: automatic Fortran deallocation
+does not perform Futile's bookkeeping. Give each allocation a useful `id=`.
+Character arrays use `f_malloc_str` and matching `f_free_str`.
+
+Keep the original storage contract when migrating fixtures: preserve kind,
+shape, zero extents, explicit lower bounds, initialization, TARGET/ASYNCHRONOUS
+attributes, and borrowed-versus-owned lifetimes. For example, a zero-based
+count vector can use `counts = f_malloc(0.to.nranks-1,id='counts')`; assert its
+bounds in the regression. Zero-sized arrays are not a reason to bypass Futile.
+Fixed-size local arrays and automatic arrays need not become heap allocations.
+
+Retain direct `allocate`/`deallocate` only for a concrete reason, documented at
+the statement: the test intentionally exercises raw allocation or purge-only
+ownership; the object type/rank has no supported allocator overload; or an
+independent low-level benchmark deliberately excludes the allocator/profiler
+stack. Missing initialization alone is not an exception for new ordinary tests:
+use the normal `f_lib_initialize`/finalization lifecycle. Do not combine tracked
+allocation with legacy `memocc` accounting or purge the database twice. Do not
+rewrite a low-level ownership test so it stops testing the original path.
+
+When reviewing new tests, audit executable allocation and cleanup statements,
+including non-default bounds and error exits. Validate that tracked buffers
+are released once and that moving to tracked allocation preserves the tested
+results. Apply this rule to code being changed; do not blindly replace raw
+allocation throughout unrelated legacy code or remove commented API blueprints.
 
 ### Basic Allocation
 
@@ -569,7 +597,9 @@ The `id=` parameter names the array for profiling reports. Always provide it.
 
 ### Supported Types and Ranks
 
-Allocation works for all intrinsic types up to rank 7:
+Allocator coverage depends on intrinsic type, kind, rank and pointer versus
+allocatable storage; it is not a universal type-by-rank matrix. Inspect the
+public generic before declaring a case unsupported. Common families include:
 - `integer(f_integer)`, `integer(f_long)`
 - `real(f_simple)`, `real(f_double)`
 - `complex(f_double)`
