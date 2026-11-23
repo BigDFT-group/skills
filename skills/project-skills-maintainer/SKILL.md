@@ -76,6 +76,17 @@ cd /workspace/Sync/gitprojects/project-skills
 scripts/install-codex-skills.sh install
 ```
 
+For a scoped update, preserve unrelated runtime edits with:
+
+```bash
+scripts/install-codex-skills.sh install-one futile-api-user
+scripts/install-codex-skills.sh install-one psolver-maintainer
+```
+
+Use `install-one` for each reviewed skill when repository and runtime copies of
+other skills differ. Do not import or overwrite an unrelated runtime edit merely
+to make an all-skill install clean.
+
 To inspect differences between repository and runtime copies:
 
 ```bash

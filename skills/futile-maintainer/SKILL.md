@@ -69,15 +69,17 @@ implementations that form part of a planned interface expansion.
   (bytes) and `f_size` (elements), across the supported scalar/array overloads.
   A scalar string is one element but occupies LEN character bytes. Array
   sections count payload, excluding stride gaps. Empty arrays have zero size.
-  Widen extents before products; the pure inquiries use checked multiplication
-  and ERROR STOP on an unrepresentable result. They do not return a wrapped
-  size or a catchable Futile error. The limit for B-byte elements is
+  Widen extents before products. Positive intermediate/final products must
+  fit f_size_t by caller precondition; the inquiries remain pure and perform
+  no overflow termination or error reporting. Nonpositive extents yield zero.
+  The limit for B-byte elements is
   `huge(0_f_size_t)/B`; Fortran's size-kind integer is signed even when C
   size_t is unsigned. Recompile downstream module users after changing result
   kinds, and test overflow with synthetic extents instead of huge allocations.
-- Preserve operational `f_loc` address-difference checks where intended;
-  `storage_size` can independently validate them in tests. Kind numbers are
-  not portable byte sizes.
+- Production scalar size inquiries use STORAGE_SIZE divided by the storage
+  width of C_NULL_CHAR, not a hard-coded eight or a kind number. Array inquiries
+  combine the scalar width with f_size and access no element. Keep independent
+  operational f_loc address checks in regressions, not pure production queries.
 - Keep C bindings at the exact C arity, value/reference convention, and kinds.
   Distinguish `f_address`, allocation sizes, legacy MPI integers, and
   `MPI_COUNT_KIND`; a wide integer alone does not enable MPI large-count calls.
@@ -86,9 +88,8 @@ implementations that form part of a planned interface expansion.
   paths. Unspecified intent is not equivalent to `intent(inout)`; a constant
   input may be valid when a separate receive buffer is supplied.
 - Document allocation ownership on every MPI rank. For `fmpi_gather_ptr`,
-  review-branch behavior returns the payload only on root and an owned scratch
-  allocation elsewhere; every rank frees once. Check the target branch's
-  contract before relying on this reviewed change.
+  the payload exists only on root and non-root results are owned scratch
+  allocations; every rank frees its result exactly once.
 - Fortran does not promise short-circuit `.and.`/`.or.`. Guard substring,
   array, pointer, and optional-argument access with separate control flow.
 - For `read_fraction_string`, reviewed behavior gives denominator errors
@@ -108,7 +109,11 @@ implementations that form part of a planned interface expansion.
   integer rounding in `f_size_t`, and check allocator status before association
   or tracking. Invalid alignment/overflow raises `ERR_INVALID_MALLOC`, while
   allocation failure raises `ERR_ALLOCATE`. Empty arrays use Fortran storage.
-  Preserve origin tracking for C-owned allocations. Run `alignment_check`
+  Preserve origin tracking for C-owned allocations. With tracking/profiling
+  disabled, valid aligned requests fall back to ordinary Fortran storage and
+  warn; use f_free_ptr, never force cptr=.true. based on request metadata.
+  Shared requests also fall back with a warning if SMPI was not configured.
+  Diagnose allocation and deallocation depth consistently. Run `alignment_check`
   (`f_loc` address checks), `aligned_allocator_check` (backend failure tests),
   and the rendered alignment documentation checker. NaN-padding runs also
   require Futile's malloc shim through `LD_PRELOAD`.
@@ -118,9 +123,9 @@ implementations that form part of a planned interface expansion.
   from the test directory; `-fprofile-abs-path` alone does not repair it.
   Keep executable-documentation literal paths synchronized with filename case.
   Validate coverage collection without ignoring missing-source errors.
-- Make results observable in subprocess tests of pure size inquiries. The
-  older SDK GCC 9 at `-O2` can eliminate a pure call whose result is unused,
-  so an expected ERROR STOP test must consume any unexpectedly returned value.
+- Make pure inquiry results observable in regressions. Use representable
+  synthetic extents for boundary tests; do not expect termination from a
+  positive overflow outside the inquiry's documented precondition.
 - `f_maxdiff` initializes numeric error results with the Futile undefined
   sentinel (`f_undefine`); never restore a zero error result. Catch and inspect
   `ERR_INVALID_COPY`, then use `f_is_undefined` for numeric values. Logical
@@ -139,12 +144,74 @@ implementations that form part of a planned interface expansion.
   Preserve unspecified intent on multi-value inputs: constants are valid with
   irecvbuf. Extend counts with the production checked-conversion API and
   synthetic bounds when available; do not claim fake-MPI/large-count coverage
-  prematurely. The zero-count request initialization issue remains a separate
-  count-contract review item. See tests/wrappers/mpi-contracts.md.
+  prematurely. Empty nonblocking reductions return FMPI_REQUEST_NULL without
+  touching payload storage. See tests/wrappers/mpi-contracts.md.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
 pipeline or a disabled test is not coverage. Keep proposed contracts distinct
 from behavior already implemented on the target branch.
+
+## Typed storage APIs and generation
+
+The current interfaces are generated into flib modules and re-exported through
+f_utils/futile: f_size_module, f_sizeof_module, f_memcpy_module and f_subptr_module.
+Do not restore f_sizeof as an impure f_precisions address-difference generic.
+FYPP is a maintainer tool, never an ordinary build dependency. Edit templates
+and regenerate checked-in source/tests; run generate-sizeof.py,
+generate-memcpy.py and generate-subptr.py with --check. ABI_DATA_TYPES in
+fypp/futile.py and the target kind map determine unambiguous type/kind families;
+semantic f_size_t/f_address/f_quadruple aliases do not create duplicate payload
+families. Check actual target-kind aliases when porting to another compiler.
+
+The typed f_memcpy supports equal-rank same-kind arrays, scalar/array pairs,
+rank-one/other-rank pairs, and mixed-kind scalar starts. Other rank changes use
+borrowed f_subptr views. n counts SOURCE elements; two scalar starts require it.
+A scalar source/array destination can infer complete source elements from the
+known destination capacity. f_memcpy_bytes requires f_size_t nbytes and scalar
+starts. Both use memmove, check known capacities/contiguity before writing and
+obtain no data address for zero bytes. TARGET enables internal C_LOC but does
+not promise temporary-free passing of arbitrary actual expressions. Do not
+restore mixed character/integer conversion overloads: ASCII helpers use
+IACHAR/ACHAR explicitly at callers that need code conversion.
+
+f_subptr returns a borrowed rank-one view for ABI kinds/ranks 0--7. Its shape
+selector chooses a count, not result rank; use native bounds remapping for a
+multidimensional view. Scalars denote typed buffer starts, not integer addresses.
+Explicit zero n/size/shape/region requests return null; an implicit whole empty
+array returns an associated zero-size view. An empty shape vector has product
+one. Guard null results before remapping or passing as ordinary arrays. Preserve
+TARGET/POINTER owner lifetime, reject noncontiguous owners, and never free views.
+f_subptr_str exposes character(len=1) units including blanks/NULs, with no
+inserted terminator. f_subptr2 remains deprecated compatibility, not the preferred
+reshape API. Validate generated matrices, subptr_edges/subptr_remap,
+character_buffers_check and memcpy owner-write cases on the compilers affected.
+
+## MPI counts and storage domains
+
+All public explicit counts/count-displacement vectors use fmpi_count; no parallel
+default-integer overload set is intended. Canonical m4/mpi-count.m4 chooses usable
+MPI_COUNT_KIND or falls back to f_long with a notice, including serial builds.
+Only mpi.F90 needs the preprocessed kind-selection include. A missing standard
+kind must not stop configuration. MPI_COUNT is a datatype handle, not this kind.
+Native MPI backends still use checked fmpi_integer conversions; no MPI-4 large-
+count transport is promised. Counts are nonnegative, while datatype-extent
+displacements can be signed. Windows/addresses/file offsets retain their domains.
+
+Infer array sizes with f_size/f_sizeof as appropriate. Application producers
+should use f_size_t for large sizes/bytes, then convert sound values at MPI
+boundaries. Do not conceal earlier native overflow with a final INT call, or
+blanket-widen bounded object counts, ranks or payload representations. The
+separate producer audit is in doc/mpi-caller-sizing-audit.md and its inventories.
+
+Validation is local and must add no MPI collective/fence before nonblocking
+operations. Caught local errors do not recover peers. Nonblocking variable
+collectives retain native metadata until fmpi_wait/fmpi_waitall; caller metadata
+can be temporary but payloads must remain alive through completion. Preserve
+zero-count null-request behavior. Run mpi_contracts_check and
+mpi_count_kind_check, including synthetic overflow, signed displacements,
+zero counts, initiation without peer participation and metadata lifetime, at
+one/two/three ranks. Shared low-level arithmetic helpers belong in modules;
+private-source include harnesses should not replace callable public test helpers.
 
 ## Suite-First Synchronization
 
@@ -788,7 +855,7 @@ call mpi_environment_set(mpi_env, MPI_COMM_WORLD)
 call fmpi_allreduce(buffer, op=FMPI_SUM)
 
 ! Allreduce into specific destination
-call fmpi_allreduce(sendbuf, recvbuf, FMPI_SUM)
+call fmpi_allreduce(sendbuf, op=FMPI_SUM, recvbuf=recvbuf)
 
 ! Barrier
 call fmpi_barrier()
@@ -797,7 +864,9 @@ call fmpi_barrier()
 comm = fmpi_comm()
 ```
 
-Futile MPI wrappers handle profiling and error checking automatically.
+Explicit counts use integer(fmpi_count), e.g. `1_fmpi_count`. Array forms infer
+wide sizes. Complete nonblocking requests through fmpi_wait/fmpi_waitall so
+retained native metadata is released. Count checking adds no MPI communication.
 
 ### Fake MPI
 

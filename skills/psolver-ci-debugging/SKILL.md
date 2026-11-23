@@ -73,14 +73,25 @@ cd tmp-kokkos
 python3 ../Installer.py -a no_upstream -f ../rcfiles/kokkos-ci.rc -y build psolver
 source install/bin/bigdftvars.sh
 pkg-config --modversion psolverkokkos
-ctest --test-dir psolver-kokkos --output-on-failure
+ctest --test-dir psolver-kokkos --output-on-failure --no-tests=error --output-junit "$PWD/kokkos-ctest.xml"
 OMP_PROC_BIND=false make -C psolver/tests check-kokkos-cpu
 ```
 
 `ctest` checks the public C++ ABI. `check-kokkos-cpu` crosses the full
 Fortran/C dispatcher and runs `PS_Basics_ortho` for all four boundary
-conditions. A passing CTest alone does not establish that the installed
-Futile regression driver or Fortran integration works.
+conditions and Fock exchange. A passing CTest alone does not establish that
+Fortran integration works. Audit every Test succeeded entry in the fresh
+PS_Basics_ortho.report.yaml and Fock.report.yaml: the comparison harness can
+return zero after failure. Require nonempty reports and reject any false entry;
+the Suite Kokkos job contains the executable gate. A relative CTest JUnit path
+is resolved under its test directory, so use an absolute path matching artifacts.
+Do not hard-code a test count as the suite grows; inspect labels/results.
+
+The computed Ehartree equals Expected Eh plus Ehartree diff. Before changing a
+tolerance, compare those quantities and reduction-rank dependence with a classic
+backend control. The reviewed orthogonal energy bound is the sum of the existing
+analytic/error bounds; those two checks remain unchanged. Do not adopt a suggested
+tolerance simply because it makes a comparison pass.
 
 On a GPU-capable local SDK, run:
 
@@ -93,8 +104,9 @@ with GPU access and that `nvidia-smi -L` works first.
 
 ### Regenerate Autotools from a writable source mount
 
-Changes to `psolver/tests/Makefile.am` require `autoreconf -fi` or the
-Installer's `autogen` action. A read-only source bind mount fails while
+Use Installer autogen after configure.ac/m4 changes or for a first git build
+without configure. Ordinary Makefile.am changes normally regenerate through
+make; use explicit autogen only when automatic regeneration is unavailable. A read-only source bind mount fails while
 Automake updates `Makefile.in` or `autom4te.cache`. Use a disposable container
 with the source mounted read-write and run it as the host UID/GID; keep build
 outputs in a separate writable directory. Do not solve this by changing source
@@ -103,6 +115,23 @@ ownership from a root container.
 Generated backend macros originate in the suite-level `m4/` directory.
 Update the canonical macro there, then run `Installer.py autogen`; do not patch
 only component copies under `*/config/m4/`.
+
+### Static adapter links and stale feature builds
+
+Undefined psolverkokkos_* or Kokkos class symbols in a BigDFT link can mean a
+lost transitive adapter dependency, not a missing SDK package. Inspect installed
+psolver.pc, LIB_PSOLVER_LIBS and LIB_BIGDFT_DEPS; static consumers need the complete
+detected PSolver link flags. Preserve the adapter in PSolver's exported dependencies.
+When enabling Kokkos in a reused Futile build, clean archives first: a removed
+kokkosall_fake.o archive member can survive and return zero devices. Verify the
+actual symbols and rebuild/relink consumers; do not fix this by reordering a
+stale stub ahead of a real backend.
+
+After adding Kokkos source/test files update kokkos/Makefile.am as well as CMake.
+Run make dist and verify the archive contains the current files. Ordinary library
+builds must keep GTest/profilers optional. Tools regressions should fail on the
+old initializer and pass after forwarding the two environment settings; ensure
+CPU selection still works with CUDA devices hidden in a CUDA-enabled build.
 
 ### Futile test-driver availability
 

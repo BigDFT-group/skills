@@ -10,71 +10,129 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Skill: PSolver API User
 
-## Purpose
+PSolver is BigDFT's Fortran Poisson/generalized-Poisson library. It overwrites
+input density with the potential and supports free, periodic, surface and wire
+boundary conditions, implicit solvation, MPI and optional accelerated backends.
+Use this role for callers; implementation and build failures have separate roles.
+These contracts include the reviewed !432 and !437 integration.
 
-This role-specific skill guides an AI agent when working with **PSolver** in the context of **API usage**.
+## Lifecycle and array contracts
 
-## Scope
+Initialize Futile and the application's MPI environment before constructing a
+kernel. The usual sequence, with inputs already constructed, is:
 
-This skill is for:
+```fortran
+use Poisson_Solver
+! kernel, dict, dom, ndims and hgrids have their documented types.
+kernel = pkernel_init(iproc, nproc, dict, dom, ndims, hgrids)
+call pkernel_set(kernel)
+call PS_set_options(kernel, global_data=.false., verbose=.false.)
+call Electrostatic_Solver(kernel, rhopot, energies)
+call pkernel_free(kernel)
+```
 
-- call the PSolver API, understand public interfaces, prepare input data, or integrate PSolver as a library;
-- answering questions within the declared role;
-- using real project conventions where known;
-- avoiding behavior that belongs to a different skill.
+`pkernel_init` constructs metadata; `pkernel_set` builds the FFT/kernel data.
+Allocate `rhopot` according to the kernel's geocode, global/distributed mode and
+allocation metadata; inspect `PS_dim4allocation` rather than guessing a physical
+mesh shape. Use Futile allocators for normal dynamic work buffers and free their
+owners after all views/operations complete. Preserve a density copy if needed
+later: solving overwrites `rhopot`.
 
-This skill is not for:
+`Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)` has optional
+energy/external-potential/external-density arguments; inspect its source interface
+for intent and exact layout. Do not present unknown layouts as interchangeable
+flat arrays. `PS_set_options` controls global data, stress, cavity updates and
+input guesses before solving.
 
-- source maintenance, CI debugging, internal refactoring, or performance-kernel optimization.
+The compatibility wrapper is
+`H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,...)`:
+`datacode` is G or D and `sumpion` remains a Fortran logical. Do not cast it to
+an integer in a Fortran caller. Native C backend conversion belongs inside the
+wrapper. Backend memory limits and GPU-direct transport requirements still apply.
 
-## Minimal Project Context
+## Gathering multiple fields
 
-TODO: Add a concise description of PSolver that is sufficient for this skill to be useful when copied alone.
+`PSbox::PS_gather(src,grid,mpi_env,dest,nsrc)` gathers onto every rank.
+`nsrc` defaults to one. Its two modes have different source strides:
 
-## Agent Responsibilities
+| Mode | Source contract | Per-field elements |
+|---|---|---|
+| `dest` supplied | Compact read-only local fields; source and destination do not overlap | src: m1*m3*n3p; dest: m1*m3*m2 |
+| `dest` omitted | Writable full in-place fields; local data is already at grid%displs | src: m1*m3*m2 |
 
-The agent should:
+```fortran
+use PSbox, only: PS_gather
+call PS_gather(local_fields, kernel%grid, kernel%mpi_env, &
+               dest=global_fields, nsrc=2)
+```
 
-- stay within the role of this skill;
-- prefer accurate, project-specific guidance over generic advice;
-- distinguish public APIs from internal implementation details;
-- preserve licensing and attribution metadata;
-- suggest updates to this skill when recurring missing knowledge is identified.
+Allocate `global_fields` with layout `(m1,m3,m2,nsrc)` and the required source
+storage before calling. All ranks must agree on global dimensions and `nsrc`.
+Empty local slabs participate; globally empty fields and nonpositive `nsrc`
+perform no transfer. No caller may reference the first element of empty storage.
+Keep source intent unspecified in a helper serving both modes: unconditional
+INTENT(INOUT) rejects legitimate read-only sources with a separate destination.
 
-The agent should not:
+## Kinds and size limits
 
-- invent APIs or commands;
-- remove license headers;
-- include confidential or unclear-license material;
-- assume that optional files from `examples/` are installed;
-- silently switch to a different role without stating why.
+Use Futile's semantic domains: `f_size_t` for possibly large storage lengths,
+byte counts and applicable offsets, and `fmpi_count` for wrapper counts and
+MPI datatype-extent displacement vectors. `f_size` returns elements;
+`f_sizeof` returns bytes, both as signed `integer(f_size_t)`.
 
-## Common Tasks
+Stored FFT_metadata dimensions/slab indices remain native integers. Widen each
+operand before products; converting an already-overflowed native product is too
+late. The widened memory estimator is not proof that downstream FFT plans or
+GPU allocation element counts support the same large grid. `c_size_t` memory
+query values retain their existing unknown-value sentinel and C ABI. Broader
+grid/storage-kind migration remains a separate audited change.
 
-TODO: List common tasks for this role.
+## Cavity radii and defaults
 
-## Essential Commands and Workflows
+These settings matter for implicit-solvent cavities, not vacuum calculations.
+Explicit species radii override the tables. An unspecified/unrecognized selector
+uses UFF; missing Bondi/Pauling entries also fall back to UFF. If UFF lacks an
+element, the existing generic radius is 3 Angstrom. Fallbacks warn on the kernel
+communicator root, not once on every MPI rank. They do not establish a physically
+calibrated radius for an unknown species.
 
-TODO: Add short essential commands directly here.
+For soft-sphere cavities, `fact_rigid` defaults to **1.12 UFF, 1.32 Bondi, 1.36
+Pauling**, selected through the radius profile. An explicit factor wins. This
+changes Bondi/Pauling calculations for tabulated elements too; it is not confined
+to fallback elements. Set the factor explicitly to 1.12 to preserve former
+universal scaling. One factor applies to the whole cavity, including overrides
+and substituted radii. Do not activate radius lookup/defaults in vacuum paths.
 
-## Essential Snippets
+## Accelerators and profiling
 
-TODO: Add short essential snippets directly here if needed.
+`setup.accel` can select `KOKKOSCPU` or `KOKKOSGPU` when the adapter is compiled.
+Other configured options include CUDA, DBFFT/DBFFTCPU and ONEMATH/ONEMATHCPU;
+inspect completed input/schema for the actual build's capabilities.
 
-## Optional Extended Examples
+Kokkos compilation and runtime selection are distinct. One `libpsolverkokkos`
+contains selected host/device specializations; CPU selection must remain usable
+without initializing a CUDA-default execution space. Do not change backend
+while views or FFT plans are alive; finish/finalize the current lifecycle first.
+Opaque allocation handles are owners, not raw device addresses. Borrowed views
+or rank-zero aliases do not transfer handle ownership.
 
-Optional extended examples may exist in the repository under `examples/`, but this skill must remain operational without them.
+`KOKKOS_TOOLS_LIBS` and `KOKKOS_TOOLS_ARGS` are forwarded to Kokkos's profiling
+settings, without requiring an external profiler for ordinary runs. Dynamic
+plugin loading needs a Kokkos build with LIBDL enabled. Tool-dependent profiling
+synchronization is separate from ordinary solver execution.
 
-## Safety and Boundaries
+GPU-direct MPI is valid only when the MPI implementation supports the actual
+device-pointer payloads. CPU CTest or successful GPU compilation does not prove
+GPU-direct transport support on another machine.
 
-The agent must keep this skill role-specific. If the user asks for a different mode of work, such as source maintenance instead of API usage, the agent should suggest the corresponding skill.
+## Linking and references
 
-## Licensing Notes
+Source the installed `bigdftvars.sh` and use installed pkg-config metadata.
+Static PSolver consumers must retain the complete dependency link line, including
+the Kokkos adapter when enabled; `-lPSolver-1` alone is insufficient.
 
-This skill file is licensed under GPL-3.0-or-later unless otherwise stated.
-
-Any adapted snippets must be compatible with GPL-3.0-or-later and attributed either inline or in `NOTICE.md`.
-
-## References
-
-TODO: Add upstream project references.
+Relevant source contracts are in `psolver/src/PSbox.f90`, `PStypes.f90`,
+`PSolver_Main.f90`, `createKernel.f90` and `PS_input_variables_definition.yaml`.
+Examples/regressions live in `psolver/tests`; `doc/PSBox.rst` documents gather
+layouts. `doc/mr432-review.md` records accepted amendments, while
+`psolver/kokkos/README.md` records runtime selection and profiling tests.

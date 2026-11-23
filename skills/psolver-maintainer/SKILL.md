@@ -28,6 +28,56 @@ It uses FFT-based convolution with Interpolating Scaling Functions (ISF) to hand
 Primary sources are in `psolver/src/`. The optional Kokkos implementation is
 a nested CMake project in `psolver/kokkos/`.
 
+## Reviewed integration contracts (!432 and !437)
+
+Keep repairs and their deliberate amendments traceable in doc/mr432-review.md.
+P_multkernel and dump_cavity remain marked reference/diagnostic material;
+warning removal alone does not justify deleting them or adding empty associate
+blocks around unused public/stub dummy arguments.
+
+### Sizes, flags and gathering
+
+Use f_size_t for possibly large element-storage/byte arithmetic and fmpi_count
+for MPI count/displacement metadata. Stored FFT_metadata dimensions and slab
+indices remain native pending a separate producer/backend migration. Widen
+operands BEFORE products. The pure gpu_memory_requirements estimator allocates
+nothing and requires representable f_size_t products/sums; it does not upgrade
+native GPU allocator/plan limits. Backend c_size_t unknown-memory sentinels and
+C ABI remain unchanged.
+
+PS_gather(src,grid,mpi_env,dest,nsrc) has two contracts. With dest present, src
+is compact read-only local fields, stride m1*m3*n3p, and dest has full fields
+with stride m1*m3*m2; they must not overlap. With dest omitted, src is writable
+full in-place storage with the local contribution at grid%displs. Keep source
+intent unspecified so separate-destination read-only actuals remain legal.
+nsrc defaults to one; ranks agree on dimensions/nsrc. Empty local slabs take
+part; globally empty fields/nonpositive nsrc perform no transfer. Never form
+src(1) from empty actual storage. Widen offsets without changing stored grid
+kinds or MPI extent-displacement units. ps_gather_contract checks all 16 layout/
+source-count combinations, guards and owner preservation at multiple ranks.
+
+A Fortran-facing sumpion remains logical(f_logical). Convert to 0/1 C int at
+the boundary with merge(1_c_int,0_c_int,sumpion). f_integer's fixed 32-bit ABI
+is not a universal replacement for C int, and C bool is not a drop-in ABI
+change. CUDA FC_FUNC_ takes the int by reference; SYCL/Kokkos take int by value.
+The general flag ABI regression lives in Futile tests/c-bindings.
+
+### Radius fallbacks and scientific defaults
+
+Only implicit-solvent cavity paths need radius lookup. Explicit species radii
+win. Unknown selectors and missing Bondi/Pauling entries fall back to UFF;
+missing UFF entries retain the generic 3 Angstrom fallback. Warn on the kernel
+communicator root. Table-only queries preserve purity and return zero for a
+missing entry; do not turn lookup helpers impure solely for diagnostics.
+
+Soft-sphere fact_rigid defaults are 1.12 UFF, 1.32 Bondi and 1.36 Pauling,
+selected via PROFILE_FROM: radii_set. Explicit user factors win and apply to the
+whole cavity, including overrides/substitutions. This deliberately changes
+Bondi/Pauling results for listed elements too; explicit 1.12 preserves former
+universal scaling. It is not only a missing-element repair. Keep vacuum paths
+free of these defaults/lookups/warnings and keep schema/generated input data
+consistent.
+
 ## Quick Start: Solving the Poisson Equation
 
 The minimal workflow is: create kernel → set kernel → solve → read results.
@@ -339,7 +389,8 @@ be pulled back into the suite immediately.
 
 The Kokkos implementation lives in `psolver/kokkos/` as a separately
 buildable CMake project. It is kept outside the Automake compilation graph,
-but PSolver's `Makefile.am` must list it explicitly for distribution tarballs.
+but DIST_SUBDIRS must include it and every added distributable file must be
+listed explicitly in kokkos/Makefile.am. Verify make dist archive contents.
 The BigDFT modulesets expose it as the `psolverkokkos` module and use the
 `kokkos` condition to make PSolver depend on it. Preserve the `no_upstream`
 condition around Kokkos, KokkosFFT, and FFTW dependencies so SDK builds can
@@ -377,8 +428,9 @@ Host specializations require FFTW3 plus `fftw3_omp` or `fftw3_threads`.
 ### Single-library runtime dispatch
 
 Each specialization is compiled into a private object library and all objects
-are linked into one installed `libpsolverkokkos`. Do not introduce `dlopen`,
-backend plugin libraries, or filesystem-dependent symbol discovery. The
+are linked into one installed `libpsolverkokkos`. Do not introduce backend plugin libraries or filesystem-dependent backend
+symbol discovery. Optional Kokkos Tools profiling plugins are separate: their
+loading is implemented by Kokkos, not by a new backend dispatcher. The
 public C/Fortran ABI remains unique; a function table routes calls to the
 selected typed implementation.
 
@@ -422,8 +474,47 @@ make -C build/psolver/tests check-kokkos-gpu  # requires a usable GPU/driver
 ```
 
 The Automake targets run `PS_Basics_ortho` for free, periodic, surface, and
-wire boundary conditions using `psaccel-kokkos-{cpu,gpu}.yaml`. Regenerate
-PSolver's Autotools files after changing `psolver/tests/Makefile.am`.
+wire boundary conditions, plus the Fock case, using the backend YAML controls.
+Require nonempty reports and reject any `Test succeeded: false` entry; a zero
+launcher exit status alone does not establish success. Normal Automake dependency
+rules regenerate Makefiles after `Makefile.am` edits. Configure/m4 changes need
+the project Autotools regeneration workflow.
+
+### Asynchronous reductions and Tools
+
+Device-resident reduction results are rank-zero subviews of their real View1D
+owners, not reinterpret-cast owning View objects. They share allocation lifetime;
+keep opaque owners alive through completion and free each once. retrieve=0 queues
+reduction and accumulation on the same execution instance. Host readback/final
+retrieval supplies completion. Avoid per-pair Kokkos fences and SYCL waits where
+queue ordering already guarantees readiness; reassess handoff synchronization
+when changing execution instances or crossing to MPI/host readers. retrieve=1
+uses the synchronous host-scalar reduction. Test both sumpion values and both
+retrieval paths, including repeated accumulation.
+
+Per-backend initialization bypasses normal Kokkos environment parsing. Forward
+KOKKOS_TOOLS_LIBS/ARGS through InitializationSettings without calling global
+initialize and accidentally starting a CUDA-default space during CPU selection.
+Unset/empty options preserve normal operation. Tools tests use a small optional
+plugin, fresh processes, real public-API DAXPY, argument payload and lifecycle
+checks; CPU cases hide CUDA devices in CUDA builds. Argument-parser call counts
+are upstream details. Loaded-plugin tests skip when LIBDL is unavailable.
+
+Production builds require neither GTest nor a profiler. Enable
+PSOLVERKOKKOS_BUILD_TESTS for public and per-backend internal CTest targets, plus
+Tools callbacks. Reuse production backend objects/definitions for internal
+regressions instead of expanding public ABI for tests. Test empty/odd/tile-edge
+shapes against independent host oracles and use GPU sanitizers when relevant.
+Use the project's Installer/JHBuild module/rcfile workflow for integration.
+
+Static consumers must retain PSolver's complete detected dependency link line,
+including PSOLVER_KOKKOS_LIBS, rather than replacing it with -lPSolver-1.
+BigDFT uses LIB_PSOLVER_LIBS for that reason. Keep installed pkg-config metadata
+correct. On GNU/NVCC builds use compatible FFTW host objects; do not conceal an
+Intel-runtime dependency in a GNU-only consumer with random runtime paths.
+Kokkos/KokkosFFT fallbacks are versioned; installed SDK packages remain preferred.
+Coordinated pin changes need moduleset hashes and published LFS archives before
+CI/source pins, with image provenance kept in ContainerXP's catalog.
 
 ## Key Types Reference
 
@@ -491,7 +582,7 @@ opt%potential_integral ! Offset for periodic BC
 |----------|---------|-------------|
 | `cavity` | none | Cavity type: none, soft-sphere, sccs |
 | `epsilon` | 78.36 | Dielectric constant |
-| `fact_rigid` | 1.12 | Rigid cavity radius scaling |
+| `fact_rigid` | UFF 1.12; Bondi 1.32; Pauling 1.36 | Whole soft-sphere cavity scaling; explicit value wins |
 | `delta` | 0.5 | Transition smoothness (bohr) |
 | `cavitation` | Yes | Include non-electrostatic terms |
 | `gammaS` | 72.0 | Surface tension (dyn/cm) |
@@ -511,7 +602,7 @@ opt%potential_integral ! Offset for periodic BC
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `accel` | none | GPU: none, CUDA, DBFFT, ONEMATH |
+| `accel` | none | Configured backends include CUDA, DBFFT/DBFFTCPU, ONEMATH/ONEMATHCPU, KOKKOSCPU/KOKKOSGPU |
 | `keep_gpu_memory` | Yes | Persist GPU buffers |
 | `use_gpu_direct` | Yes | GPU-direct MPI |
 | `taskgroup_size` | 0 | MPI task grouping (0 = auto) |

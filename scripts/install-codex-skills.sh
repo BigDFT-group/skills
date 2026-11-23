@@ -12,12 +12,14 @@ usage() {
   cat <<'EOF'
 Usage:
   scripts/install-codex-skills.sh install [--dest DIR]
+  scripts/install-codex-skills.sh install-one SKILL_NAME [--dest DIR]
   scripts/install-codex-skills.sh list [--dest DIR]
   scripts/install-codex-skills.sh diff [--dest DIR] [SKILL_NAME]
   scripts/install-codex-skills.sh import-one SKILL_NAME [--dest DIR]
 
 Commands:
   install      Copy repository skills to the Codex skills directory.
+  install-one  Copy one repository skill, preserving other runtime skills.
   list         Show repository skills and whether each one is installed.
   diff         Compare installed runtime copies against repository skills.
   import-one   Copy one installed skill back into the repository.
@@ -83,6 +85,19 @@ install_skills() {
     cp -R "$src/." "$dest/"
     printf 'installed %s -> %s\n' "$name" "$dest"
   done < <(skill_dirs)
+}
+
+install_one() {
+  (($#)) || die "install-one requires a skill name"
+  local name=$1
+  shift
+  require_skill_name "$name"
+  parse_dest "$@"
+  [[ -f "$SRC_DIR/$name/SKILL.md" ]] || die "repository skill not found: $name"
+  validate_repo
+  mkdir -p "$DEST_DIR/$name"
+  cp -R "$SRC_DIR/$name/." "$DEST_DIR/$name/"
+  printf 'installed %s -> %s\n' "$name" "$DEST_DIR/$name"
 }
 
 list_skills() {
@@ -156,6 +171,7 @@ main() {
 
   case "$command" in
     install) install_skills "$@" ;;
+    install-one) install_one "$@" ;;
     list) list_skills "$@" ;;
     diff) diff_skills "$@" ;;
     import-one) import_one "$@" ;;
