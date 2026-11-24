@@ -365,7 +365,7 @@ ds = Dataset(function=my_func, url=url)
 ds = Dataset(function=my_func, url=conn)
 ```
 
-See `/bigdft:dataset` for the full Dataset workflow.
+See "RemoteManager Dataset Workflows" below for the full Dataset workflow.
 
 ## Notes
 
@@ -397,7 +397,7 @@ Look for existing connection code (URL/Computer objects) or saved YAML configs i
 ls *.yaml *.py *.ipynb 2>/dev/null
 ```
 
-If no connection exists, suggest running `/bigdft:remote` first.
+If no connection exists, set one up first with the connection steps at the top of this skill (Pre-flight, Questions, Output sections).
 
 ## Questions
 

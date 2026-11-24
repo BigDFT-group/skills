@@ -12,11 +12,42 @@ Source file: skills/input/SKILL.md
 Upstream plugin metadata declares license: MIT.
 Adapted for the BigDFT-group/skills portable skill layout and relicensed here
 under GPL-3.0-or-later with attribution preserved in NOTICE.md.
+Portions adapted from BigDFT-group/BigDFT-Agents at commit aeee37c2006cd5894f28ad9ca6c6c3865561e022.
+Source file: plugins/bigdft/skills/bigdft-input/SKILL.md
 -->
 
 # Skill: Bigdft Input Preparation
 
 Help the user create a BigDFT input file. The input can be produced as a YAML file (`input.yaml`) for direct use by the `bigdft` executable, or as a Python script using `PyBigDFT.Inputfiles` and `PyBigDFT.InputActions`. **Ask each question one at a time.** Skip questions whose answers are obvious from context.
+
+## Load these skills alongside this one
+
+This skill covers the *input parameters*. Neighbouring concerns have their own
+skills, and you should load them rather than improvising:
+
+| When the task involves | Load |
+|---|---|
+| Building or manipulating the molecule/cell | `bigdft-systems-api-user` |
+| Choosing or configuring pseudopotentials, NLCC, electron counts | `bigdft-pseudopotentials` |
+| Reading energies, forces or densities back out | `bigdft-logfile-analysis` |
+| `inputpsiid: linear`, `lin_*` sections, support functions | `bigdft-linear-scaling` |
+
+In particular, **prefer the System/Fragment/Atom API over writing a `posinp`
+dict by hand.** A hand-written dict works, but it bypasses everything the
+`bigdft-systems-api-user` skill gives you -- fragment bookkeeping, unit handling,
+file I/O, `get_atoms()`, charges from a logfile -- and those are what later
+analysis is built on. The idiomatic shape is:
+
+```python
+from BigDFT.Atoms import Atom
+from BigDFT.Fragments import Fragment
+from BigDFT.Systems import System
+
+frag = Fragment(atomlist=[Atom({'O': [0.0, 0.0, 0.119], 'units': 'angstroem'})])
+sys = System()
+sys['WAT:0'] = frag          # fragment ids must be NAME:INDEX
+inp.set_atomic_positions(sys.get_posinp(units='angstroem'))
+```
 
 ## Input File Format
 
@@ -65,7 +96,7 @@ How would you like to define your system?
   1. Provide atomic positions inline (I'll help you format them)
   2. Use an existing XYZ or ASCII file (posinp.xyz / posinp.ascii)
   3. Use an existing YAML file as a starting point
-  4. Build from PyBigDFT (Systems/Atoms API)
+  4. Build from PyBigDFT (Systems/Atoms API)  [preferred -- load the `bigdft-systems-api-user` skill]
 ```
 
 If they choose option 4, load the `bigdft-systems-api-user` skill immediately before continuing — it covers the Atom/Fragment/System API in full detail.
@@ -136,11 +167,34 @@ SCF convergence:
 If linear scaling, ask about the method:
 ```
 Linear scaling kernel method:
-  1. DIAG (diagonalization, default)
+  1. DIAG (diagonalization; built-in default of lin_kernel.linear_method,
+     but the `linear` profile overrides it to FOE)
   2. FOE (Fermi Operator Expansion -- true linear scaling)
   3. NTPoly (polynomial expansion via NTPoly library)
   4. DIRMIN (direct minimization)
 ```
+
+**Default to CheSS/FOE** -- it is the supported path and works best in
+practice; `import: linear` already selects it (`lin_kernel: linear_method: FOE`).
+NTPoly and DIRMIN are alternatives for when there is a specific reason, not
+upgrades.
+
+**If NTPoly is genuinely wanted, use the `linear_purify` profile rather than
+writing a `lin_kernel` block:**
+
+```yaml
+import: [linear, linear_purify]
+```
+
+Import **both**: `linear_purify` is an overlay on `linear`, not a standalone
+profile. Alone it still runs but silently loses `linear`'s convergence
+settings and returns a different energy (17 mHa, on water).
+
+It sets `linear_method: NTPOLY` plus the `chess: ntpoly` thresholds and nothing
+else. Do **not** add `nit` or `rpnrm_cv` -- the profile omits them on purpose
+and they change the energy by ~1e-9. `temperature` is ignored by purification.
+See the `bigdft-linear-scaling` skill for the DIRMIN block, which needs
+`alphamix: 0.0` and `nstep` and does not converge with the defaults.
 
 ### 7 -- Calculation-specific options
 
@@ -716,7 +770,7 @@ BigDFT supports importing profiles via the `import` key. Available built-in prof
 | `linear_moderate` | Balanced accuracy/speed |
 | `linear_fast` | Speed over accuracy |
 | `linear_fragments` | Fragment calculations |
-| `linear_purify` | NTPoly purification instead of CheSS |
+| `linear_purify` | NTPoly purification instead of CheSS. The way to select NTPoly -- import it together with `linear` and add nothing to `lin_kernel`. Prefer CheSS/FOE unless there is a reason. |
 | `mixing` | Metallic systems with density mixing |
 
 Usage in YAML:

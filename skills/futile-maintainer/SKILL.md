@@ -12,6 +12,8 @@ Source file: skills/futile/SKILL.md
 Upstream plugin metadata declares license: MIT.
 Adapted for the BigDFT-group/skills portable skill layout and relicensed here
 under GPL-3.0-or-later with attribution preserved in NOTICE.md.
+Portions adapted from BigDFT-group/BigDFT-Agents at commit aeee37c2006cd5894f28ad9ca6c6c3865561e022.
+Source file: plugins/bigdft-dev/skills/bigdft-dev-futile/SKILL.md
 -->
 
 # Skill: Futile Maintainer
@@ -60,9 +62,22 @@ references and rationale for intentional reversions. Compiler warning removal
 does not establish API correctness or justify deleting unwired kind/rank
 implementations that form part of a planned interface expansion.
 
+Use bigdft-suite !429 (reviewed at revision
+`3b10c6f263119127bf3074820672ffc95b215e47`) as a catalogue of pitfalls, not as
+merged behavior: check the user's source revision before assuming its fixes
+are present, and let the reviewed contracts below take precedence.
+
+- Separate unused-code cleanup from behavior changes. Preserve arguments
+  required by public, C, MPI, and real/fake backend interfaces.
 - Distinguish raw storage transfer from numerical conversion. In particular,
   do not replace complex/real storage copies with real-part extraction without
-  tracing the generic's callers and its count/stride units.
+  tracing the generic's callers and its count/stride units. The current
+  `vcopy` overloads `copy_complex_real_simple`/`copy_complex_real_double`
+  (`wrappers/linalg.f90`) pass complex storage to `SCOPY`/`DCOPY`, so they copy
+  interleaved real/imaginary storage units; !429 proposed per-element
+  real-part extraction instead. Only a caller audit can show which is intended.
+- When errors can be caught, define function results and output state on
+  early returns; callers must still check errors before using those results.
 - State whether a size counts bytes, characters, or elements. Audit both
   scalar and array `f_sizeof` families before assuming their result kind.
   The reviewed size API returns `integer(f_size_t)` for both `f_sizeof`
@@ -81,15 +96,19 @@ implementations that form part of a planned interface expansion.
   combine the scalar width with f_size and access no element. Keep independent
   operational f_loc address checks in regressions, not pure production queries.
 - Keep C bindings at the exact C arity, value/reference convention, and kinds.
+  Match the C prototype with `iso_c_binding` (`c_size_t` for `size_t`, `c_int`
+  for `int`, `c_ptr` for pointers) and output `intent`. A fake backend must
+  preserve the public interface and wrap a C allocator with its real prototype.
   Distinguish `f_address`, allocation sizes, legacy MPI integers, and
   `MPI_COUNT_KIND`; a wide integer alone does not enable MPI large-count calls.
 - `logical(f_byte)` is C-compatible logical storage. Verify both MPI datatype
   size and permitted reduction operations, including in-place/out-of-place
   paths. Unspecified intent is not equivalent to `intent(inout)`; a constant
   input may be valid when a separate receive buffer is supplied.
-- Document allocation ownership on every MPI rank. For `fmpi_gather_ptr`,
-  the payload exists only on root and non-root results are owned scratch
-  allocations; every rank frees its result exactly once.
+- Document allocation ownership on every MPI rank. For `fmpi_gather_ptr`
+  (`mpigathered_d2`), the payload exists only on root and non-root results are
+  owned scratch allocations; every rank frees its result exactly once with
+  `f_free_ptr`.
 - Fortran does not promise short-circuit `.and.`/`.or.`. Guard substring,
   array, pointer, and optional-argument access with separate control flow.
 - For `read_fraction_string`, reviewed behavior gives denominator errors
@@ -148,7 +167,12 @@ implementations that form part of a planned interface expansion.
   touching payload storage. See tests/wrappers/mpi-contracts.md.
 
 Run focused runtime regressions for repaired paths; an unrelated passing suite
-pipeline or a disabled test is not coverage. Keep proposed contracts distinct
+pipeline or a disabled test is not coverage. Cover omitted MPI optional
+arguments, multiple ranks including a nonzero root, and ownership/cleanup on
+every rank. For conversions and allocation, exercise exact and undersized
+capacities, long-kind values, signed/overflow/underflow cases, and malformed
+numeric strings. Run serial/fake-MPI and real-MPI variants; use SimGrid checks
+when changing its bindings or status handling. Keep proposed contracts distinct
 from behavior already implemented on the target branch.
 
 ## Typed storage APIs and generation
@@ -172,7 +196,11 @@ starts. Both use memmove, check known capacities/contiguity before writing and
 obtain no data address for zero bytes. TARGET enables internal C_LOC but does
 not promise temporary-free passing of arbitrary actual expressions. Do not
 restore mixed character/integer conversion overloads: ASCII helpers use
-IACHAR/ACHAR explicitly at callers that need code conversion.
+IACHAR/ACHAR explicitly at callers that need code conversion. When reviewing
+older revisions that still have those overloads (as in bigdft-suite !429),
+capacity is one integer element per character: compare against
+`size(integer_array)`, not its byte size, which can hide an undersized buffer.
+They convert character codes; numeric text needs string parsing.
 
 f_subptr returns a borrowed rank-one view for ABI kinds/ranks 0--7. Its shape
 selector chooses a count, not result rank; use native bounds remapping for a
@@ -868,6 +896,18 @@ Explicit counts use integer(fmpi_count), e.g. `1_fmpi_count`. Array forms infer
 wide sizes. Complete nonblocking requests through fmpi_wait/fmpi_waitall so
 retained native metadata is released. Count checking adds no MPI communication.
 
+### Changing the Wrappers
+
+- Resolve optional `comm` and `tag` arguments into local defaults before
+  passing them to raw MPI calls, e.g. `mpi_comm = fmpi_comm(comm)`.
+- Use `FMPI_STATUS_IGNORE` for single-status calls such as `MPI_WAIT` and
+  `MPI_RECV`; `FMPI_STATUSES_IGNORE` is for status arrays (`MPI_WAITALL`).
+- Raw `MPI_REDUCE` takes the root rank before the communicator.
+- Match send and receive element types (byte reductions use
+  `logical(f_byte)` for both buffers). Operands that a multi-scalar reduction
+  actually modifies must be writable variables, including optional ones;
+  inputs with a separate `irecvbuf` may still be constants (see above).
+
 ### Fake MPI
 
 When compiled without MPI, futile provides `MPIfake` with no-op stubs so serial code compiles without `#ifdef` guards.
@@ -917,6 +957,10 @@ integer(f_long) :: li          ! 64-bit integer
 real(f_simple) :: r            ! single precision
 real(f_double) :: d            ! double precision
 ```
+
+Choose the kind before evaluating arithmetic: `16_f_long**k` avoids
+default-kind overflow that a later `int(16**k, kind=f_long)` cannot repair.
+Keep element counts, byte sizes, and alignment calculations distinct.
 
 ## Enumerators
 

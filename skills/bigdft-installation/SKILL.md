@@ -12,6 +12,9 @@ Source file: skills/install/SKILL.md
 Upstream plugin metadata declares license: MIT.
 Adapted for the BigDFT-group/skills portable skill layout and relicensed here
 under GPL-3.0-or-later with attribution preserved in NOTICE.md.
+
+Portions adapted from BigDFT-group/BigDFT-Agents at commit aeee37c2006cd5894f28ad9ca6c6c3865561e022.
+Source file: plugins/bigdft/skills/bigdft-install/SKILL.md
 -->
 
 # Skill: Bigdft Installation
@@ -141,6 +144,13 @@ If they say no, proceed with defaults. If they mention specifics, handle accordi
 
 For GCC >= 10, always add `-fallow-argument-mismatch` to FCFLAGS regardless of what the user asks for.
 
+This flag accommodates legacy Fortran interfaces, including MPI wrappers; it
+does not establish that a mismatched call is correct. When diagnosing a type
+mismatch, inspect the call and interface before treating it as a known legacy
+case. The warning cleanup in
+[bigdft-suite !429](https://gitlab.com/l_sim/bigdft-suite/-/merge_requests/429)
+does not remove the remaining legacy MPI mismatches, so it is not a reason to
+drop the flag.
 ## rcfile Generation
 
 After collecting answers, generate a configuration file. Write it to `<build-dir>/custom.rc`.
@@ -348,6 +358,41 @@ skip = ["PyYAML", "libyaml"]
 skip = ["ntpoly"]
 ```
 
+## macOS: build from an activated virtual environment
+
+Create a virtual environment and **activate** it before calling `Installer.py`:
+
+```bash
+uv venv .venv                    # or: python3 -m venv .venv
+. .venv/bin/activate
+uv pip install setuptools wheel  # or: python -m pip install -U setuptools wheel
+```
+
+Homebrew's Python ignores the `--prefix` the installer passes, so `PyBigDFT`
+and `pyFutile` are written under the Homebrew prefix rather than the build tree
+-- and **the build reports success without them**. Inside a virtual environment
+that install scheme does not apply. Any virtual environment works; `uv` is not
+required.
+
+**Activate it; do not just `export PYTHON`.** Two interpreters are involved:
+`configure` respects `$PYTHON` and decides where the packages go, while
+`Installer.py` writes `bigdftvars.sh` for the interpreter it runs under itself.
+Exporting reaches only the first, so the packages land under one Python version
+while `bigdftvars.sh` names another. Activating puts one interpreter on `PATH`
+for both, and makes the version irrelevant.
+
+**Check it, because the failure is silent:**
+
+```bash
+. install/bin/bigdftvars.sh
+python3 -c "import BigDFT, futile; print(BigDFT.__file__)"
+```
+
+The path must be inside the build tree. On `ModuleNotFoundError`, compare
+`grep PYTHONPATH install/bin/bigdftvars.sh` with
+`ls -d install/lib/python*/site-packages` -- different versions mean the
+environment was not activated.
+
 ## Build Execution
 
 After writing the rcfile, inspect whether the generated configure machinery is
@@ -355,6 +400,16 @@ already present. Run `Installer.py autogen` only before the first build from a
 git checkout when `configure` is absent, or after changing `configure.ac` or
 project `m4` macros. Ordinary source changes and `Makefile.am` changes do not
 require an explicit autogen step.
+
+A fresh git checkout has no generated `configure` scripts, so check for those directly:
+
+```bash
+ls <src>/futile/configure   # absent => developer build, needs autogen
+```
+
+The BigDFT modules do **not** ship `autogen.sh` scripts -- `Installer.py autogen` copies the m4 macros into each module and runs `autoreconf` itself. Do not test for `autogen.sh`; it never exists.
+
+**Do not pre-flight the autotools helper binaries.** Checking for `libtoolize`, `aclocal`, and friends and then predicting a failure is unreliable: BigDFT uses no libtool at all (no `LT_INIT` or `AC_PROG_LIBTOOL` in any module's `configure.ac`), so a missing `libtoolize` is irrelevant -- `autoreconf` never calls it. On macOS, Homebrew installs GNU libtool as `glibtoolize` and a bare `libtoolize` is normally absent, which makes this an easy false alarm. Just run `Installer.py autogen -y` and read the actual error if one appears. `autoconf` and `automake` on PATH are the only real prerequisites. (Exception: if jhbuild builds the bundled `libyaml` from its tarball, that module is declared with `autogen-sh="autoreconf"` and its `configure.ac` uses `AC_PROG_LIBTOOL`, so libtool is needed then -- diagnose that from the actual build log, not by pre-flighting.)
 
 **For a git checkout requiring regeneration:**
 ```bash
@@ -418,14 +473,15 @@ If the build fails, check the error and suggest fixes:
 
 | Error | Likely cause | Fix |
 |-------|-------------|-----|
-| `Type mismatch` in Fortran | GCC >= 10 strictness | Add `-fallow-argument-mismatch` to FCFLAGS |
+| `Type mismatch` in Fortran | Legacy interface or incorrect call | Inspect argument types, kinds, ranks, and count; retain `-fallow-argument-mismatch` for known legacy interfaces on GCC >= 10 and fix incorrect calls |
 | `cannot find -llapack` | Missing LAPACK | Install or fix `--with-ext-linalg` path |
 | `No rule to make target` | Stale build | Run `Installer.py clean` then rebuild |
 | `libyaml.so not found` at runtime | Missing LD_LIBRARY_PATH | `export LD_LIBRARY_PATH=<build>/install/lib:$LD_LIBRARY_PATH` |
 | `MPI_Init` errors | Wrong compiler wrapper | Ensure FC is an MPI wrapper (mpifort, not gfortran) |
 | `configure: error: cannot run test program` | Cross-compilation mismatch | Add `--build=` and `--host=` flags |
 | Build in source dir error | Must use separate build dir | Create and cd to a separate build directory |
-| `autogen.sh: not found` | Developer build needs autogen | Run `Installer.py autogen` first |
+| `configure: No such file or directory` | Developer build needs autogen | Run `Installer.py autogen` first |
+| `possibly undefined macro: AX_...` during autogen | m4 macros not copied | Re-run `Installer.py autogen`; it copies m4 files into each module |
 
 ## Installer.py Action Reference
 

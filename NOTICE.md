@@ -69,6 +69,28 @@ skills/systems/SKILL.md            -> skills/bigdft-systems-api-user/SKILL.md
 skills/variables/SKILL.md          -> skills/bigdft-input-variable-maintainer/SKILL.md
 ```
 
+## BigDFT-group/BigDFT-Agents
+
+Further content was merged from the `bigdft` and `bigdft-dev` plugins of
+`BigDFT-group/BigDFT-Agents`, the continuation of `william-dawson/bigdft-skills`.
+
+Source repository: `git@github.com:BigDFT-group/BigDFT-Agents.git`  
+Source commit: `aeee37c2006cd5894f28ad9ca6c6c3865561e022`  
+Upstream license: not declared at that commit (no LICENSE file, no manifest
+license field). Relicensing confirmation from the upstream authors is pending
+and must be recorded here before this content is published.  
+Upstream author metadata: William Dawson
+
+Relevant source-to-repository mappings:
+
+```text
+plugins/bigdft/skills/bigdft-input/SKILL.md                -> skills/bigdft-input-preparation/SKILL.md
+plugins/bigdft/skills/bigdft-install/SKILL.md              -> skills/bigdft-installation/SKILL.md
+plugins/bigdft/skills/bigdft-linear-scaling/SKILL.md       -> skills/bigdft-linear-scaling/SKILL.md
+plugins/bigdft-dev/skills/bigdft-dev-linear-scaling/SKILL.md -> skills/bigdft-linear-scaling-maintainer/SKILL.md
+plugins/bigdft-dev/skills/bigdft-dev-futile/SKILL.md       -> skills/futile-maintainer/SKILL.md
+```
+
 ## PSolver
 
 Some examples may be adapted from PSolver usage patterns or documentation.
