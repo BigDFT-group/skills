@@ -1,0 +1,9 @@
+{
+  "name": "bigdft-skills",
+  "version": "0.1.0",
+  "description": "Portable BigDFT-group skills for using and maintaining BigDFT, its standalone libraries (Futile, PSolver, ATlab, liborbs), and their development infrastructure.",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/BigDFT-group/skills",
+  "repository": "https://github.com/BigDFT-group/skills",
+  "skills": "./skills/"
+}

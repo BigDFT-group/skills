@@ -32,6 +32,9 @@ jobs:
       - name: Validate portable skill structure
         run: python scripts/validate_skills.py
 
+      - name: Check plugin marketplace views
+        run: python scripts/build_marketplace.py --check
+
   build-docs:
     name: Build documentation
     runs-on: ubuntu-latest

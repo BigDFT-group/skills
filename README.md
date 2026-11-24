@@ -422,6 +422,42 @@ For Zed or another Codex frontend, keep the skills installed in the Codex skills
 
 ---
 
+## Installing as a Plugin
+
+The repository can be installed as a Claude Code or Codex plugin. The skills
+under `skills/` stay the single source of truth; plugins only select them.
+
+Whole repository (all skills):
+
+- Codex reads the root `plugin.json` (portable manifest, skills in `skills/`).
+- Other marketplaces, such as `BigDFT-group/BigDFT-Agents`, can list this
+  repository as one plugin with
+  `"source": {"source": "github", "repo": "BigDFT-group/skills", "ref": "<tag>"}`.
+
+Role-based views (Claude Code):
+
+```text
+/plugin marketplace add BigDFT-group/skills
+/plugin install bigdft-user@bigdft-skills
+```
+
+Views are defined in `views.toml`; `.claude-plugin/marketplace.json` is
+generated from it:
+
+```bash
+python scripts/build_marketplace.py          # regenerate after editing views.toml or adding a skill
+python scripts/build_marketplace.py --check  # CI: fail if stale or inconsistent
+```
+
+The check fails when a skill is in no view, or when a skill in a view names
+another skill that is neither in the view nor listed in that view's
+`acknowledged_outside`.
+
+Do not add `.claude-plugin/plugin.json` at the repository root: it would make
+every view load all skills. Codex ignores the per-view skill subsets and
+installs every skill for any view, so Codex users should install the whole
+repository instead.
+
 ## Validation and Documentation CI
 
 The repository includes a GitHub Actions workflow at:

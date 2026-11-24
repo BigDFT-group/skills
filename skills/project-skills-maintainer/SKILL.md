@@ -102,6 +102,26 @@ cd /workspace/Sync/gitprojects/project-skills
 scripts/install-codex-skills.sh list
 ```
 
+## Claude Runtime Copies and Plugin Views
+
+The same helper installs into Claude Code's user skills directory with
+`--dest`, for example:
+
+```bash
+scripts/install-codex-skills.sh install --dest ~/.claude/skills
+scripts/install-codex-skills.sh diff --dest ~/.claude/skills
+```
+
+When adding, removing, or renaming a skill, also update `views.toml` and
+regenerate the plugin marketplace:
+
+```bash
+python scripts/build_marketplace.py
+python scripts/build_marketplace.py --check
+```
+
+Never add `.claude-plugin/plugin.json` at the repository root.
+
 ## Validation
 
 Before committing or pushing, run:

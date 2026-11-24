@@ -1,0 +1,107 @@
+{
+  "name": "bigdft-skills",
+  "owner": {
+    "name": "BigDFT-group"
+  },
+  "metadata": {
+    "description": "Role-based views of the BigDFT-group portable skill repository.",
+    "generatedFrom": "views.toml (scripts/build_marketplace.py)"
+  },
+  "plugins": [
+    {
+      "name": "bigdft-skills-all",
+      "source": "./",
+      "description": "All skills of the repository in one plugin.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills"
+      ]
+    },
+    {
+      "name": "bigdft-user",
+      "source": "./",
+      "description": "Use BigDFT and its libraries: installation, input preparation, PyBigDFT systems, pseudopotentials, linear scaling, logfile analysis, remote execution, and Futile/PSolver API usage.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills/bigdft-workflows",
+        "./skills/bigdft-installation",
+        "./skills/bigdft-input-preparation",
+        "./skills/bigdft-systems-api-user",
+        "./skills/bigdft-pseudopotentials",
+        "./skills/bigdft-linear-scaling",
+        "./skills/bigdft-logfile-analysis",
+        "./skills/remotemanager-hpc-workflows",
+        "./skills/futile-api-user",
+        "./skills/psolver-api-user"
+      ]
+    },
+    {
+      "name": "bigdft-maintainer",
+      "source": "./",
+      "description": "Maintain BigDFT-suite Fortran libraries: Futile, PSolver, ATlab, liborbs, projectors, input variables, linear-scaling internals, suite integration, CI debugging, and sphinx-fortran documentation.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills/futile-maintainer",
+        "./skills/psolver-maintainer",
+        "./skills/psolver-ci-debugging",
+        "./skills/bigdft-atlab-maintainer",
+        "./skills/bigdft-liborbs-maintainer",
+        "./skills/bigdft-projectors-maintainer",
+        "./skills/bigdft-input-variable-maintainer",
+        "./skills/bigdft-linear-scaling-maintainer",
+        "./skills/bigdft-suite-integration-maintainer",
+        "./skills/sphinxfortran-documentation",
+        "./skills/bigdft-installation",
+        "./skills/bigdft-linear-scaling",
+        "./skills/bigdft-logfile-analysis",
+        "./skills/bigdft-pseudopotentials",
+        "./skills/futile-api-user",
+        "./skills/psolver-api-user"
+      ]
+    },
+    {
+      "name": "futile-maintenance",
+      "source": "./",
+      "description": "Maintain the Futile library: maintainer and API contracts, sphinx-fortran documentation, building, and suite synchronization.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills/futile-maintainer",
+        "./skills/futile-api-user",
+        "./skills/sphinxfortran-documentation",
+        "./skills/bigdft-installation",
+        "./skills/bigdft-suite-integration-maintainer"
+      ]
+    },
+    {
+      "name": "psolver-maintenance",
+      "source": "./",
+      "description": "Maintain the PSolver library: internals, API contracts, CI debugging, sphinx-fortran documentation, and suite synchronization.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills/psolver-maintainer",
+        "./skills/psolver-api-user",
+        "./skills/psolver-ci-debugging",
+        "./skills/sphinxfortran-documentation",
+        "./skills/bigdft-suite-integration-maintainer"
+      ]
+    },
+    {
+      "name": "bigdft-infra",
+      "source": "./",
+      "description": "Maintain the BigDFT development infrastructure: ContainerXP images, WISE containers, suite/subtree integration, and this skill repository.",
+      "homepage": "https://github.com/BigDFT-group/skills",
+      "license": "GPL-3.0-or-later",
+      "skills": [
+        "./skills/containerxp-maintainer",
+        "./skills/wise-container-maintainer",
+        "./skills/bigdft-suite-integration-maintainer",
+        "./skills/project-skills-maintainer"
+      ]
+    }
+  ]
+}
