@@ -114,7 +114,9 @@ ownership from a root container.
 
 Generated backend macros originate in the suite-level `m4/` directory.
 Update the canonical macro there, then run `Installer.py autogen`; do not patch
-only component copies under `*/config/m4/`.
+only component copies under `*/config/m4/`. The full macro procedure (docs
+page, identical component copy, non-root autogen validation) is in the
+`bigdft-suite-integration-maintainer` skill.
 
 ### Static adapter links and stale feature builds
 
