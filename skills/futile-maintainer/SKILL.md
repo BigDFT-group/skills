@@ -249,6 +249,12 @@ suite view first, then let its `check_library` job validate and publish Futile
 upstream. A direct Futile upstream change is only for reconciliation and must
 be pulled back into the suite immediately.
 
+Futile's `devel` branch is fast-forwarded from `upstream` by the library CI,
+and the Launchpad PPA packages (`debian/`, `packaging/launchpad/`, checked by
+the `debian-recipe` CI job) are built from that `devel`. For either flow,
+see the "Library branches" and "Distribution packages" sections of
+`bigdft-suite-integration-maintainer`.
+
 ## Build and Test
 
 Futile is a subproject of the BigDFT suite. When Futile lives under the BigDFT source tree, do not configure or install it as a standalone package for validation. Use the `bigdft-installation` skill and the BigDFT `Installer.py`/jhbuild workflow, selecting the Futile module or Futile-specific tests as needed.
