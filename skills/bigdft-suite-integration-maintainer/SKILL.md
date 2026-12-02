@@ -1,6 +1,6 @@
 ---
 name: bigdft-suite-integration-maintainer
-description: Use this skill when synchronizing BigDFT-suite subtrees with their upstream library repositories, maintaining the suite-to-library CI cascade, reconciling subrepo divergence, or changing suite-wide build infrastructure such as the canonical configure (m4) macros propagated by Installer.py autogen. Do not use it for library-internal scientific implementation without repository synchronization or build-infrastructure work.
+description: Use this skill when synchronizing BigDFT-suite subtrees with their upstream library repositories, maintaining the suite-to-library CI cascade (including the upstream-to-devel fast-forward of the standalone libraries), reconciling subrepo divergence, maintaining the Launchpad PPA packaging flow, or changing suite-wide build infrastructure such as the canonical configure (m4) macros propagated by Installer.py autogen. Do not use it for library-internal scientific implementation without repository synchronization or build-infrastructure work.
 license: GPL-3.0-or-later
 ---
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
@@ -28,6 +28,35 @@ For every change to a bundled library, including a one-test CI correction:
 The rule keeps the suite snapshot, subrepo metadata, and library branches
 aligned. It also avoids a later suite CI failure caused by a non-fast-forward
 library update.
+
+## Library branches: `upstream` fast-forwards `devel`
+
+Each standalone library (futile, atlab, psolver, liborbs) has two branches
+with distinct roles:
+
+- `upstream` receives the suite's `git subrepo push`, from any suite branch,
+  into `${CI_PROJECT_NAMESPACE}/<library>` (so a fork pipeline publishes to
+  the fork's library project, an `l_sim` pipeline to `l_sim/<library>`).
+- `devel`, the library's default branch, is never committed to directly. The
+  `push` job of the library CI (`deploy` stage, defined in
+  `.gitlab-ci-base.yml`) checks that `devel` is an ancestor of `upstream` and
+  fast-forwards it. The new `devel` then runs its own CI.
+
+The `push` job only runs when every earlier job of the `upstream` pipeline
+passed. Any red job, including one caused by a runner rather than the code,
+leaves `devel` behind, and everything downstream of `devel` (release
+consumers, the Launchpad PPA) goes stale without any visible error. When a
+library `devel` lags its `upstream`:
+
+1. List the recent `upstream` pipelines of the library project and find the
+   failed job.
+2. If the failure comes from the code, fix it suite-first.
+3. If it comes from the runner (the same job passes on another runner),
+   retry that job; do not commit on `devel` to unblock it.
+
+`devel` stays fast-forwardable by construction; a fast-forward failure means
+someone committed on `devel` directly and must be reconciled through the
+upstream divergence procedure below.
 
 ## Upstream divergence
 
@@ -89,6 +118,32 @@ when the source itself can compute the value. Use `AC_SUBST` into a
 `*.in` file, as `AX_MPI_COUNT_KIND` does with `fmpi-kind.inc.in`, only when the
 value cannot be derived in the language itself. Do not make fypp-generated
 sources depend on configure results.
+
+## Distribution packages (Launchpad PPA)
+
+Ubuntu packages are built by Launchpad from the library's `devel`, so they
+only ever contain code that passed the library CI and was fast-forwarded:
+
+- Launchpad mirrors `https://gitlab.com/l_sim/<library>.git` through a code
+  import into the `~bigdft-developers` team (`lp:<library>`), refreshed
+  periodically. Nothing is pushed to Launchpad by hand.
+- The recipe lives in the library tree (`packaging/launchpad/<library>.recipe`,
+  base branch `lp:<library> devel`) and builds daily into
+  `ppa:bigdft-developers/bigdft` for the supported Ubuntu LTS series and
+  architectures. Package variants (for example `libfutile`,
+  `libfutile-cuda`) are build profiles of one source package, described in
+  `debian/`.
+- Packaging changes (`debian/`, the recipe) follow the suite-first rule like
+  any library change. The library CI job `debian-recipe` assembles the recipe
+  and builds it on each series, so a recipe that would fail on Launchpad fails
+  in CI first and blocks the fast-forward.
+- Do not upload source packages with `dput` or rebuild in the PPA to work
+  around a failure: fix the source suite-first and let the next daily build
+  pick it up.
+- Launchpad writes (imports, recipes, PPA settings) need the owner's explicit
+  approval each time. Authenticate with a scoped credentials file
+  (`Credentials.load_from_path`); never use `Launchpad.login_with`, which
+  requests full-access desktop authorization.
 
 ## Boundaries
 

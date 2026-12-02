@@ -135,6 +135,14 @@ The validator requires each skill directory to contain a `SKILL.md` with matchin
 
 ## Git Workflow
 
+The repository has a single long-lived branch, `main`: commit and push skill
+updates there. Create another branch only in exceptional situations (for
+example a change that needs review by someone else before publication), merge
+it back into `main` as soon as it is accepted, and then delete it. Before
+committing, make sure the checkout is on `main` and up to date with
+`origin/main`; if it is on another branch that `main` already contains, switch
+back to `main` rather than adding to that branch.
+
 Before committing, inspect only relevant changes:
 
 ```bash
