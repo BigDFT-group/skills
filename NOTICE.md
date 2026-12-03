@@ -77,8 +77,9 @@ Further content was merged from the `bigdft` and `bigdft-dev` plugins of
 Source repository: `git@github.com:BigDFT-group/BigDFT-Agents.git`  
 Source commit: `aeee37c2006cd5894f28ad9ca6c6c3865561e022`  
 Upstream license: not declared at that commit (no LICENSE file, no manifest
-license field). Relicensing confirmation from the upstream authors is pending
-and must be recorded here before this content is published.  
+license field). The upstream author confirmed on 2026-12-03 the same terms as
+`william-dawson/bigdft-skills`: MIT, included here under GPL-3.0-or-later with
+attribution.  
 Upstream author metadata: William Dawson
 
 Relevant source-to-repository mappings:
