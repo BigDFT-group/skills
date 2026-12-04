@@ -59,7 +59,8 @@
         "./skills/bigdft-logfile-analysis",
         "./skills/bigdft-pseudopotentials",
         "./skills/futile-api-user",
-        "./skills/psolver-api-user"
+        "./skills/psolver-api-user",
+        "./skills/work-items-tracker"
       ]
     },
     {
@@ -100,7 +101,8 @@
         "./skills/containerxp-maintainer",
         "./skills/wise-container-maintainer",
         "./skills/bigdft-suite-integration-maintainer",
-        "./skills/project-skills-maintainer"
+        "./skills/project-skills-maintainer",
+        "./skills/work-items-tracker"
       ]
     }
   ]

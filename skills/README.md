@@ -33,6 +33,7 @@ The skill name should match the `name` field in the YAML frontmatter.
 | `psolver-maintainer` | PSolver | Source maintenance | The user wants to maintain, debug, or understand PSolver internals for electrostatics, Hartree potentials, FFT-based kernels, boundary conditions, implicit solvation, or GPU acceleration. |
 | `remotemanager-hpc-workflows` | RemoteManager | HPC workflows | The user wants to configure RemoteManager connections, define remote HPC execution workflows, run Dataset computations, retrieve results, or debug remote workflow failures. |
 | `wise-container-maintainer` | WISE | Container maintenance | The user wants to maintain WISE container images, IDE integration, agent setup, display forwarding, or reproducible development environments. |
+| `work-items-tracker` | Any | Work tracking | The user wants to record, review, update, or close self-contained work items in their private work-items Git repository, or to keep action items from a long conversation from being lost. |
 
 ## Adding a Skill
 

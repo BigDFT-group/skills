@@ -57,6 +57,7 @@ skills = [
   "bigdft-pseudopotentials",
   "futile-api-user",
   "psolver-api-user",
+  "work-items-tracker",
 ]
 acknowledged_outside = []
 
@@ -89,5 +90,6 @@ skills = [
   "wise-container-maintainer",
   "bigdft-suite-integration-maintainer",
   "project-skills-maintainer",
+  "work-items-tracker",
 ]
 acknowledged_outside = ["futile-api-user", "psolver-maintainer"]
