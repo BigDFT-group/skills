@@ -36,7 +36,7 @@ skills = [
   "futile-api-user",
   "psolver-api-user",
 ]
-acknowledged_outside = ["bigdft-linear-scaling-maintainer"]
+acknowledged_outside = ["bigdft-linear-scaling-maintainer", "containerxp-maintainer"]
 
 [views.bigdft-maintainer]
 description = "Maintain BigDFT-suite Fortran libraries: Futile, PSolver, ATlab, liborbs, projectors, input variables, linear-scaling internals, suite integration, CI debugging, and sphinx-fortran documentation."
@@ -59,7 +59,7 @@ skills = [
   "psolver-api-user",
   "work-items-tracker",
 ]
-acknowledged_outside = []
+acknowledged_outside = ["containerxp-maintainer"]
 
 [views.futile-maintenance]
 description = "Maintain the Futile library: maintainer and API contracts, sphinx-fortran documentation, building, and suite synchronization."
@@ -70,7 +70,7 @@ skills = [
   "bigdft-installation",
   "bigdft-suite-integration-maintainer",
 ]
-acknowledged_outside = []
+acknowledged_outside = ["containerxp-maintainer"]
 
 [views.psolver-maintenance]
 description = "Maintain the PSolver library: internals, API contracts, CI debugging, sphinx-fortran documentation, and suite synchronization."

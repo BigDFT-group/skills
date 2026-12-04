@@ -21,6 +21,11 @@ Source file: plugins/bigdft/skills/bigdft-install/SKILL.md
 
 Help the user build BigDFT from source using the `Installer.py` wrapper around jhbuild. **Ask each question one at a time.** Auto-detect what you can by running shell commands before asking the user.
 
+Two routes exist. **Bare metal** (the questions below): the user's own compilers and
+libraries, with an rcfile. **Container SDK** (section "Container SDK route"): a ContainerXP
+ground and SDK image that already provides the toolchain and the upstream libraries; prefer it
+for GPU builds (CUDA, Kokkos, SYCL, SIRIUS) and for reproducible CI-like environments.
+
 ## Pre-flight: Gather System Information
 
 Before asking any questions, silently run these commands and record the results:
@@ -467,6 +472,65 @@ cd <build-dir>
 python3 <source-dir>/bundler/jhbuild.py -f <rcfile> --no-interact buildone -f <module>
 ```
 
+## Running Tests After the Build
+
+The test suites (`make check` in `<build-dir>/<module>/tests/...`) must run in the same
+environment as the build. Variables that the rcfile sets through `os.environ` (for example
+`I_MPI_F90=ifx`, `I_MPI_CC=icx`, `I_MPI_CXX=icpx`, `FC=mpif90` in the oneAPI rcfiles) exist
+only inside the Installer/jhbuild process; `bigdftvars.sh` does not set them. Open a shell in
+the jhbuild environment of the same rcfile, then run the tests:
+
+```bash
+cd <build-dir>
+python3 <source-dir>/bundler/jhbuild.py -f <rcfile> shell
+source install/bin/bigdftvars.sh
+cd bigdft/tests/DFT/cubic
+make check CHECK_MODE=short                         # or: CHECK_MODE=custom checkonly_that="C N2"
+make check run_parallel="mpirun -np 3"               # parallel runs
+```
+
+- `make X.check` always exits 0; only `make check` fails, through its final `report` target.
+  Check the report (or the yaml checks), not only the exit status of single targets.
+- `make X.check` does not rerun a test whose outputs are up to date: delete `X-test/` (or the
+  `X.*check` stamps) before rerunning with other process or thread counts.
+- Without the jhbuild shell, export the rcfile's compiler variables yourself before `make check`
+  or a rebuild in a package build directory.
+
+## Container SDK Route (ContainerXP)
+
+ContainerXP (`https://github.com/BigDFT-group/ContainerXP`) builds BigDFT images in layers:
+a **ground** image (`Dockerfile-ground-oneapi-latest`: oneAPI, Intel MPI, MKL, CUDA, OpenCL),
+a **full SDK** (`Dockerfile-bigdft-sdk`: the upstream libraries built with
+`${CODENAME}-upstream.rc`, e.g. Kokkos, SYCL/oneMath, SIRIUS) and a **lean CI SDK**. The exact
+command of each validated image is in `Dockerfiles/container-catalog.yaml`; use the
+`containerxp-maintainer` skill for building or changing images.
+
+To build the Suite in an SDK image:
+
+```bash
+# SDK from a clean export of the Suite (never from a dirty checkout)
+git -C bigdft-suite archive HEAD | tar -x -C suite-src && cd suite-src
+docker build --file <ContainerXP>/Dockerfiles/Dockerfile-bigdft-sdk --target sdk \
+  --build-arg BASE_IMAGE=<ground image> --build-arg CODENAME=oneapi-cuda-hpc \
+  --build-arg BIGDFT_SUITE_SOURCE_MODE=copy --build-arg SDK_KOKKOS_CUDA_ARCH=<TURING75|BLACKWELL120> \
+  --build-arg SDK_PACKAGES='boost swig core-upstream-suite' \
+  --build-arg SDK_CONDITIONS='+oneapi,+sycl,+python,+devdoc,+simulation,+sirius,+kokkos' \
+  --tag <sdk image> .
+# Suite build inside the SDK
+docker run --name suite-build <sdk image> bash -c \
+  'cd /opt/bigdft; rc="$(bigdft-rcfile "${CODENAME}.rc")"; $PYTHON "$BIGDFT_SUITE_SOURCES/Installer.py" build -f "$rc" -y'
+docker commit suite-build <built image>
+```
+
+- `CODENAME` selects the rcfile pair `${CODENAME}.rc` and `${CODENAME}-upstream.rc`
+  (e.g. `oneapi-cuda-hpc`, or `oneapi-cuda-sirius` for SIRIUS on CPU and GPU).
+- With CUDA 13, use the `+oneapi` condition (Unified Runtime v7 in `intellvm-oneapi-2026.1`)
+  and never list `intellvm` (v6.3.0) explicitly.
+- GPU runs need the NVIDIA container runtime (`--gpus all`); the CUDA stub directory is a
+  link-time aid only and must not be on `LD_LIBRARY_PATH` at run time.
+- After `docker commit` of a container that ran with `--gpus`, set `--change ENTRYPOINT/CMD`
+  explicitly and check that no empty driver placeholder files were committed.
+
 ## Troubleshooting
 
 If the build fails, check the error and suggest fixes:
@@ -494,7 +558,7 @@ After the initial build, the user may need these:
 | `Installer.py clean` | Clean all build artifacts |
 | `Installer.py buildone <module>` | Build a single module |
 | `Installer.py cleanone <module>` | Clean a single module |
-| `Installer.py check` | Run test suite |
+| `Installer.py check` | Run test suite (or `make check` in the jhbuild shell, see "Running Tests After the Build") |
 | `Installer.py autogen` | Regenerate after `configure.ac`/m4 changes, or before an unconfigured first developer build |
 | `Installer.py dry_run` | Show build order (generates buildprocedure.png) |
 | `Installer.py link` | Show linker flags for external codes |
