@@ -105,8 +105,8 @@ The agent should:
 - close items only with evidence (merged MR, posted issue, published capsule, test output),
   and record it in the log;
 - regenerate `INDEX.md` with `tools/index.py` before committing;
-- commit with a message naming the items touched; push only when the user has given the go
-  (a standing authorization for this private repository may be recorded in its README).
+- commit with a message naming the items touched, and push according to the repository's
+  authorization (see "Push authorization" below).
 
 The agent should not:
 
@@ -114,6 +114,20 @@ The agent should not:
 - copy third-party confidential material into items: link to it instead;
 - mark items done on its own judgment without evidence;
 - rewrite or delete the history of items (close as `dropped` with a reason instead).
+
+## Push Authorization
+
+The README of the work-items repository states how agents may push:
+
+- **none** (default): push only after the user's go for that push;
+- **conditional standing authorization**: the agent may push new or updated items without
+  asking, but must announce every autonomous push clearly in the conversation, at the time
+  it happens, with the commit id and the items added or changed, so that the user can ask
+  for them to be reverted. Do not push half-finished items that the next turns will change:
+  wait until they are stable. The user can revoke the authorization at any time; record the
+  revocation in the README and fall back to "none".
+
+A revert requested by the user is a new commit (`git revert`), never a history rewrite.
 
 ## Common Tasks
 
