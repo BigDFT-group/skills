@@ -107,6 +107,12 @@ The agent should:
 - regenerate `INDEX.md` with `tools/index.py` before committing;
 - commit with a message naming the items touched, and push according to the repository's
   authorization (see "Push authorization" below).
+- before a conversation ends, or when the user asks whether it can be closed, go through
+  all the action items the conversation produced and report them in one list: each one is
+  either **treated** (with its evidence: commit, merge request, release, test output) or
+  **recorded** in the work-items repository (item id, and the commit id of the push that
+  stored it). Name explicitly anything that is neither, and propose an item for it. The user
+  then knows the conversation can be closed without losing anything.
 
 The agent should not:
 
@@ -137,6 +143,8 @@ A revert requested by the user is a new commit (`git revert`), never a history r
 - "Sync the to-dos of this conversation": compare the conversation's action items with the
   repository, propose new items and updates as a diff, apply after confirmation.
 - "Close X": update status, add the evidence to the log, regenerate the index.
+- "Can this conversation be closed?": list the conversation's action items as treated
+  (evidence) or recorded (item id, push commit); file the missing ones first.
 
 ## Essential Commands and Workflows
 
