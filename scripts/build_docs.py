@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import shutil
 from pathlib import Path
@@ -13,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
 SITE_DIR = ROOT / "site"
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Absolute base URL used in llms.txt (override for previews or forks).
+SITE_URL = os.environ.get("SKILLS_SITE_URL", "https://bigdft-group.github.io/skills/").rstrip("/") + "/"
 
 
 CSS = """
@@ -287,6 +290,8 @@ def collect_skills() -> list[dict[str, str]]:
                 "license": frontmatter.get("license", ""),
                 "path": str(skill_file.relative_to(ROOT)),
                 "html": f"skills/{name}.html",
+                "md": f"skills/{name}.md",
+                "source": skill_file.read_text(encoding="utf-8"),
                 "markdown": markdown,
             }
         )
@@ -341,6 +346,31 @@ def build_skills_index(skills: list[dict[str, str]]) -> str:
     )
 
 
+def build_llms(skills: list[dict[str, str]]) -> tuple[str, str]:
+    """llms.txt (index, https://llmstxt.org) and llms-full.txt (every SKILL.md in full)."""
+    lines = [
+        "# BigDFT-group skills",
+        "",
+        "> Portable, independently installable skills for AI-assisted use and maintenance of BigDFT",
+        "> and its libraries (Futile, PSolver, ATlab, liborbs), ContainerXP, WISE, RemoteManager,",
+        "> Sphinx-Fortran documentation and work-item tracking. Each skill is one SKILL.md file",
+        "> (YAML frontmatter with name, description, license) to copy into an agent's skills folder.",
+        "",
+        f"Repository: https://github.com/BigDFT-group/skills. Full text of every skill: {SITE_URL}llms-full.txt",
+        "",
+        "## Skills",
+        "",
+    ]
+    lines += [f"- [{s['name']}]({SITE_URL}{s['md']}): {s['description']}" for s in skills]
+    lines += ["", "## Optional", "", f"- [Repository README]({SITE_URL}repository.html)",
+              f"- [Contributing]({SITE_URL}contributing.html)", f"- [Notice and provenance]({SITE_URL}notice.html)", ""]
+    full = [f"# BigDFT-group skills: full text ({len(skills)} skills)", "",
+            f"Source: https://github.com/BigDFT-group/skills, index: {SITE_URL}llms.txt", ""]
+    for s in skills:
+        full += ["", "=" * 78, f"# skills/{s['name']}/SKILL.md", "=" * 78, "", s["source"].rstrip(), ""]
+    return "\n".join(lines), "\n".join(full) + "\n"
+
+
 def build() -> None:
     if SITE_DIR.exists():
         shutil.rmtree(SITE_DIR)
@@ -359,6 +389,16 @@ def build() -> None:
         body = f"""<p class="meta"><code>{html.escape(skill['path'])}</code></p>
 {render_markdown(skill['markdown'])}"""
         (SITE_DIR / skill["html"]).write_text(page(skill["name"], body), encoding="utf-8")
+        (SITE_DIR / skill["md"]).write_text(skill["source"], encoding="utf-8")
+
+    llms, llms_full = build_llms(skills)
+    (SITE_DIR / "llms.txt").write_text(llms, encoding="utf-8")
+    (SITE_DIR / "llms-full.txt").write_text(llms_full, encoding="utf-8")
+    (SITE_DIR / "skills" / "index.html").write_text(
+        '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../skills.html">'
+        '<link rel="canonical" href="../skills.html"><a href="../skills.html">Skills index</a>\n',
+        encoding="utf-8",
+    )
 
     for source, target in [
         (ROOT / "README.md", SITE_DIR / "repository.html"),
