@@ -104,6 +104,9 @@ The agent should:
   links; prefer absolute dates;
 - close items only with evidence (merged MR, posted issue, published capsule, test output),
   and record it in the log;
+- pull right before editing and re-read every item you change: other conversations and
+  computers update the same repository, and a status or next step they set must not be
+  overwritten from a stale view (if they disagree with yours, keep theirs and log why);
 - regenerate `INDEX.md` with `tools/index.py` before committing;
 - commit with a message naming the items touched, and push according to the repository's
   authorization (see "Push authorization" below).
