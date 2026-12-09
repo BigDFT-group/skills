@@ -171,6 +171,24 @@ Rules:
 - Bridge sidecar sessions enable IPv6 by default with a deterministic ULA `/64`; use `--network-ipv6-subnet` to override it or `--no-ipv6` only where the Docker host cannot support IPv6 bridges.
 - In non-sidecar host-network mode, `OPENVSCODE_PORT` remains directly relevant for avoiding host port collisions.
 
+## Network Diagnosis and Recovery
+
+On the launcher host, select the same session throughout:
+
+```bash
+./scripts/wise-network-diagnose --name NAME --probe
+./scripts/wise-network-recover --name NAME --plan
+./scripts/wise-network-recover --name NAME --repair
+```
+
+- Use `--probe --verbose` or `--probe --format json` for service, namespace, routing, and probe evidence. Separate whether the host reaches the local sidecar endpoint from whether WISE reaches the requested HTTP or TCP service.
+- A stopped sidecar can be started in place after verifying volume ownership. Compare actual namespace IDs after it starts. Restarting the dependent WISE container requires explicit authorization because it interrupts active work. Verify connectivity after recovery.
+- Compare full container IDs when checking volume ownership. A running sidecar from the selected Compose session can be reused. Other active users of that volume must block startup.
+- An orphaned recovery record can be archived after consent and fresh inspection under the existing mutation lock. Complete IPv4 routing evidence must establish that all recorded owned resources are absent. Review an unchanged surviving policy resource through `--rollback`. Preserve records when ownership or evidence is uncertain.
+- Keep host route changes limited to the exact approved endpoint resources. A VPN overlap alone does not establish a conflict, and a corrected local route does not establish external connectivity. Use the existing IPv4 planner and consult institutional IT for policy restrictions.
+
+See the WISE repository's `docs/user-guide/troubleshooting.md` for command semantics and host validation. For changes to this flow, run `scripts/ci/static-checks` and the disposable `scripts/ci/sidecar-wise-up-smoke` where Docker is available.
+
 ## Display, X11, Zed, and GPU
 
 Display checks happen after startup. Common X11 failure text includes `Authorization required`, `unable to open display`, or Zed `Failed to initialize X11 client`.
