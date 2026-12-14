@@ -187,6 +187,8 @@ On the launcher host, select the same session throughout:
 - An orphaned recovery record can be archived after consent and fresh inspection under the existing mutation lock. Complete IPv4 routing evidence must establish that all recorded owned resources are absent. Review an unchanged surviving policy resource through `--rollback`. Preserve records when ownership or evidence is uncertain.
 - Keep host route changes limited to the exact approved endpoint resources. A VPN overlap alone does not establish a conflict, and a corrected local route does not establish external connectivity. Use the existing IPv4 planner and consult institutional IT for policy restrictions.
 
+**Agent inside WISE, internal host unreachable.** Do not change SSH or facility configuration. Resolve the first `ProxyJump` hop (`ssh -G <host>`), then compare DNS and a bounded TCP connect to it from inside WISE. A DNS failure means the VPN is down: ask the user to reconnect it. If DNS resolves but TCP times out, ask the user to check the same hop from the launcher host. If the hop works there, give them the launcher-host command `wise-network-recover --name <session> --repair --tcp-target <first-hop>:22`, and continue only after it reports a verified correction. HPC Rookery and RemoteManager use the same SSH chain, so they fail the same way; their configuration error messages do not mean the configuration is wrong.
+
 See the WISE repository's `docs/user-guide/troubleshooting.md` for command semantics and host validation. For changes to this flow, run `scripts/ci/static-checks` and the disposable `scripts/ci/sidecar-wise-up-smoke` where Docker is available.
 
 ## Display, X11, Zed, and GPU
