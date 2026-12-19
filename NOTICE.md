@@ -143,3 +143,16 @@ Relevant files:
 skills/wise-container-maintainer/SKILL.md
 examples/wise/
 ```
+
+## wise-threads
+
+The maintenance workflow describes the standalone wise-threads project.
+
+- Upstream project: wise-threads
+- Upstream URL: https://gitlab.com/l_sim/sandboxing/wise-threads
+- Upstream license: Apache-2.0
+Relevant file:
+
+```text
+skills/wise-threads-maintainer/SKILL.md
+```

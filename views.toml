@@ -88,6 +88,7 @@ description = "Maintain the BigDFT development infrastructure: ContainerXP image
 skills = [
   "containerxp-maintainer",
   "wise-container-maintainer",
+  "wise-threads-maintainer",
   "bigdft-suite-integration-maintainer",
   "project-skills-maintainer",
   "work-items-tracker",

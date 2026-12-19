@@ -1,6 +1,6 @@
 ---
 name: wise-container-maintainer
-description: Use this skill when the user wants to maintain WISE container images, IDE integration, nested/sidecar container support, display forwarding, host-open integration, agent setup, Git/SSH credential boundaries, CI smoke tests, or reproducible development environments. Do not use it for scientific usage of BigDFT, PSolver, or Futile APIs unless those tasks are part of WISE integration.
+description: Use this skill when the user wants to maintain WISE container images, IDE integration, nested/sidecar container support, display forwarding, host-open integration, agent setup, Git/SSH credential boundaries, CI smoke tests, or reproducible development environments. Do not use it to maintain the standalone wise-threads repository or for scientific usage of BigDFT, PSolver, or Futile APIs unless those tasks are part of WISE integration.
 license: GPL-3.0-or-later
 ---
 
@@ -26,6 +26,12 @@ This skill is for:
 - creating or updating WISE-oriented Codex skills after behavior has stabilized.
 
 This skill is not for ordinary scientific use of BigDFT, PSolver, Futile, or RemoteManager unless the work is about integrating those tools into WISE.
+
+Conversation repository formats, harness adapters, MCP/plugin behavior,
+synchronization, leases and archive/restore safety belong to the separate
+`wise-threads-maintainer` skill. Use this skill only for the WISE-side mount,
+installation and lifecycle integration after the wise-threads contract is
+stable.
 
 ## Project Workflow
 
